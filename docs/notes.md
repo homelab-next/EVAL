@@ -298,7 +298,7 @@ but for import paths: `phasedoc.py`, `records.py`, `inputs.py`, `canon.py`, `tex
 tests are kept. `describe` says `part17_revision: 4` and no longer lists the kind `before`.
 
 - **No `beside` row for "nothing handed in" (17.12.36).** The row `Handed in: nothing was handed in for this row` is gone, and so is `no value was
-  recorded` on a measure row. A row with nothing handed in has no `beside` row and no line. The lane says it: within a group the rows with something
+  recorded` on a measure row (the lane `No value recorded` says it now). A row with nothing handed in has no `beside` row and no line. The lane says it: within a group the rows with something
   handed in (an outcome, evidence or an issue) are listed first, with no lane; then the lane `Nothing handed in`. The lane is not in the hash: a
   row that later gains an outcome leaves the lane and is the same item (a test holds it, and the cycle 2 example shows it). An earlier guide's
   `Handed in` row is dropped when it is read. The first line of the guide and the gap `GAP-none` still say how many rows have nothing.
@@ -311,14 +311,14 @@ tests are kept. `describe` says `part17_revision: 4` and no longer lists the kin
 - **A plan lane `Already done by record`.** PLANS sets it from a record. EVAL keeps the lane on the row as the plan set it and lays the plan item's
   own `beside` text beside the row as `Plan's record`, naming the plan as the input (the record itself may not be handed in). The lane is where the
   row is listed and never a score: no `Outcome` is made from it and the row is still to be scored. A test builds a small invented plan with such a lane.
-- **Order.** Items are listed row by row, those with no lane first, then `Already done by record`, then `Nothing handed in`, so the lanes print in
-  that order.
+- **A measure with no value** is listed under the lane `No value recorded` in its group (not in the hash; a measure that gains a value is the same item).
+- **Order.** Items are listed with no lane first, then `Already done by record`, then `Nothing handed in`, then `No value recorded`.
 
 **What is still awkward in revision 4**
 
 1. A lane costs lines: a heading, a blank, and a second table (with its `(every row below is current)` line) for each group. The ten-item example
-   is at exactly 80 lines. For that reason only the `row` items take the lane `Nothing handed in`; a measure row with no value and an objective
-   are not listed in a lane, and nothing says in the guide which measure has no value (the blank ledger's `no-value` word covers it).
+   is 87 lines in both cycles, so the checker's note "more than two screens" stands (R12: a note, never a reason to leave a marking out). A measure
+   row with no recorded value is listed under the lane `No value recorded`, a row with nothing handed in under `Nothing handed in`; an objective has no lane.
 2. A row with only last time's score beside it is in `Nothing handed in`: last time is not this work's input.
 3. A `Plan's record` row names the plan, not the record, because the record may not be handed to EVAL.
 

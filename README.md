@@ -47,7 +47,7 @@ named, the issues logged, last time's score. Within a group the rows with someth
 `Already done by record` is kept: the row is listed there with the plan's record beside it (`Plan's record`), and the lane is no score. A
 lane is not in the row's hash, nor is `beside`, so a row that gains an outcome or shows last time's score is the same item, byte for byte.
 A measure row carries the measure it concerns and, only where the measure has a target, `Success` in plain words (`at least 5`); its
-recorded value is an `Outcome` row beside it. A table has at most four `shown` columns.
+recorded value is an `Outcome` row beside it, or the measure is listed under the lane `No value recorded`. A table has at most four `shown` columns.
 EVAL never compares the two. After the work, under HUB's `How to read this`, come the legend: each allowed word and exactly what it
 means, and the rules the scorer applies. The legend is not counted in the two screens.
 

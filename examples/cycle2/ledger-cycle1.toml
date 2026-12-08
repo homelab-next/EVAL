@@ -3,7 +3,7 @@
 # Allowed words. item rows: done, done-differently, partly, not-done, not-applicable, unknown; measure rows: met, not-met, no-value, no-target, unknown; objectives: met, partly-met, not-met, unknown.
 # `eval check LEDGER GUIDE` checks the form only; it never says a score is right.
 schema = "eval-ledger/1"
-guide = "e07af148c86db38c1a561b5f28ad53389e1e94aca853566f69ae297f4c20e51d"   # the data hash of the guide this was made from
+guide = "945c67667d8a0241343d12075459cac9f28fa7a919d74ef84418c10ab8263fb9"   # the data hash of the guide this was made from
 by = "person:scoring-lead"   # who scored: person:, model: or persona:, then a name
 made_at = "2026-12-11T10:00:00Z"   # when it was scored, UTC, YYYY-MM-DDTHH:MM:SSZ
 

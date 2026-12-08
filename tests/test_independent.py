@@ -65,7 +65,7 @@ class Independent(Base):
                 self.assertEqual(found[0], [], found)
 
     def test_the_independent_checker_on_the_command_line_with_the_registry(self):
-        """`python3 -m hublib.lint FILE [INPUT ...] --registry FILE`, as HUB's adopting page says to run it: no problem, no note."""
+        """`python3 -m hublib.lint FILE [INPUT ...] --registry FILE`, as HUB's adopting page says to run it: no problem, and no note but the length."""
         import subprocess
         env = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(HUB)}
         for cycle, name in (("cycle1", "EVAL_20261210T090000Z.md"), ("cycle2", "EVAL_20261217T090000Z.md")):
@@ -77,8 +77,10 @@ class Independent(Base):
                     done = subprocess.run([sys.executable, "-B", "-m", "hublib.lint", str(folder / name), *args, "--registry", str(REGISTRY)],
                                           capture_output=True, env=env, timeout=120, cwd=str(HUB.parent))
                     out = done.stdout.decode("utf-8")
-                    self.assertEqual(done.returncode, 0, out + done.stderr.decode("utf-8"))
-                    self.assertIn("0 problems, 0 notes", out)             # both guides of the ten-item example fit two screens
+                    self.assertIn(done.returncode, (0, 3), out + done.stderr.decode("utf-8"))
+                    self.assertRegex(out, r"\b0 problems, [01] notes")
+                    for line in out.splitlines():                          # the length is a note (R12): the only one allowed, never a cut
+                        self.assertTrue(not line.startswith("note:") or "more than two screens" in line, line)
 
     def test_a_second_cycle_with_the_earlier_guide_and_ledger(self):
         c = self.case()

@@ -157,9 +157,14 @@ class Rows(Base):
         self.assertEqual(self.data["sha256"], phasedoc.data_hash(self.data))
         self.assertEqual(self.data["library"], "eval")
 
-    def test_a_ten_item_plan_fits_two_screens_with_the_legend_not_counted(self):
-        self.assertLessEqual(phasedoc.screen_lines(self.text), 80, phasedoc.screen_lines(self.text))
-        self.assertLessEqual(phasedoc.screens(self.text), 2)
+    def test_the_length_is_reported_and_no_marking_is_dropped_to_meet_it(self):
+        """Two screens is a note (R12), never a reason to leave out what the scorer must be told: the checker says the count."""
+        lines = phasedoc.screen_lines(self.text)
+        problems, notes = phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", self.text), self.c.inputs)
+        self.assertEqual(problems, [])
+        self.assertEqual(bool(notes), lines > 2 * 40, (lines, notes))
+        if notes:
+            self.assertIn(f"sections 1 to 5 take {lines} lines", notes[0])
         self.assertGreater(phasedoc.legend_lines(self.text), 40)
 
     def test_the_first_line_says_who_has_to_score(self):
@@ -199,7 +204,7 @@ class Measures(Base):
 
     def test_no_value_no_target_and_a_target_in_words_are_each_said_plainly(self):
         self.assertEqual(phasedoc.text_above(self.text).split("### How to read this")[0].count("Handed in: no value was recorded"), 0)       # no such `beside` row (17.12.36)
-        self.assertFalse([i for i in self.data["items"] if i["kind"] == "measure-row" and "lane" in i])
+        self.assertEqual([i["lane"] for i in self.data["items"] if i["kind"] == "measure-row" and "lane" in i], ["No value recorded"] * 3)
         ids = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(ids["GAP-targets"]["for"], "person")
         self.assertIn("s2t-M-02 (in words: read it beside the value); s2t-M-03 (none)", ids["GAP-targets"]["text"])
@@ -249,6 +254,24 @@ class Measures(Base):
                          [({"op": "at-least", "value": 5}, None), ({"op": "at-most", "value": 2}, None),
                           ({"op": "equals", "value": 7}, None), (9, None), (4, None), (None, "2.5"), (None, "more than 3"),
                           (None, None), (None, None)])
+
+    def test_every_row_and_measure_row_is_beside_something_or_under_a_nothing_lane(self):
+        for data in (self.data, phase(self, [self.case().plan, TASKING])[1], phase(self, [*self.c.inputs, TASKING])[1]):
+            for item in data["items"]:
+                if item["kind"] == "row":
+                    self.assertTrue(any(r["label"] in ("Outcome", "Evidence", "Issue") for r in item.get("beside", []))
+                                    or item.get("lane") in ("Nothing handed in", "Already done by record"), item["id"])
+                elif item["kind"] == "measure-row":
+                    self.assertTrue(any(r["label"] == "Outcome" for r in item.get("beside", [])) or item.get("lane") == "No value recorded", item["id"])
+
+    def test_a_measure_that_gains_a_value_leaves_its_lane_and_is_unchanged_as_an_item(self):
+        c = self.case(outcomes=(1,))
+        _, first, _ = phase(self, [*c.inputs, TASKING])
+        c.outcome(2, "done", values='\n[[values]]\nmeasure = "M-02"\nvalue = 4\nunit = ""\nhow = "counted"\n')
+        _, second, text = phase(self, [*c.inputs, TASKING])
+        one, two = (next(i for i in d["items"] if i["id"] == "MEAS-s2t-M-02") for d in (first, second))
+        self.assertEqual((one["lane"], "lane" in two, one["sha256"]), ("No value recorded", False, two["sha256"]))
+        self.assertEqual([c for c in second["changes"] if c["item"] == "MEAS-s2t-M-02"], [])
 
     def test_an_objective_row_is_scored_by_a_person_who_has_read_its_rows(self):
         obj = next(i for i in self.data["items"] if i["kind"] == "objective")

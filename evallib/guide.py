@@ -37,7 +37,8 @@ HANDED = "Handed in"                  # the label an earlier revision gave its "
 LANE_NONE = "Nothing handed in"
 LANE_PLAN = "Already done by record"
 PLAN_RECORD = "Plan's record"
-LANES = (None, LANE_PLAN, LANE_NONE)         # the order rows are listed in a group: something handed in, done by record, nothing
+LANE_NOVALUE = "No value recorded"
+LANES = (None, LANE_PLAN, LANE_NONE, LANE_NOVALUE)         # the order rows are listed in a group: something handed in, done by record, nothing
 RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2}      # the order of the rows beside an item (an Evidence row follows its Outcome)
 NO_KIND = "measure {} does not say whether it measures performance or effectiveness"
 
@@ -448,12 +449,14 @@ class Build:
 
     def lane_of(self, info, beside):
         """Where a row is listed in its group (17.3, D6), never what it says: the plan's lane `Already done by record` is kept as the
-        plan set it (it is no score); else a planned item with nothing handed in is under `Nothing handed in`. A measure row and an
-        objective have none: a second heading and table for the few of them would cost more lines than the two screens allow."""
+        plan set it (it is no score); else a planned item with nothing handed in is under `Nothing handed in` and a measure row with no
+        recorded value under `No value recorded`. An objective has none."""
         if info.get("plan_lane") == LANE_PLAN:
             return LANE_PLAN
         if info["kind"] == "row" and not any(r["label"] in ("Outcome", "Evidence", "Issue") for r in beside):
             return LANE_NONE
+        if info["kind"] == "measure-row" and not any(r["label"] == "Outcome" for r in beside):
+            return LANE_NOVALUE
         return None
 
     def module_of(self, lib):
