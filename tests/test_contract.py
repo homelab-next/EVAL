@@ -70,9 +70,10 @@ def walk(value, path=""):
 
 
 # Part 17 revision 3 (C4, C1): EVAL's kind `found` is dropped from `describe`, and no item of EVAL holds a `detail` any more
-# (what was handed in is `beside`). Nothing else may go.
+# (what was handed in is `beside`); revision 4 drops the kind `before` (HUB's registry dropped it). Nothing else may go.
 REVISION_3_DROPPED = {("library-describe/1 describe", "phase.id_shape.found"), ("library-describe/1 describe", "phase.same_thing.found"),
-                      ("phase-document/1 phase", "items[].detail")}
+                      ("phase-document/1 phase", "items[].detail"),
+                      ("library-describe/1 describe", "phase.id_shape.before"), ("library-describe/1 describe", "phase.same_thing.before")}
 
 
 def shape(value, maps):

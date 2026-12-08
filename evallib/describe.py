@@ -44,14 +44,12 @@ TOOLS = (("describe", "describe"), ("phase", "phase"), ("check_ledger", "check")
 SAME = {
     "row": "the same while it concerns the same item of the same library: the ID is the library and the item's ID; the hash moves "
            "only when the plan's wording of the item moves (what was handed in for it, and last time's score, are its `beside` rows, "
-           "outside the hash); the change names the plan's item",
+           "and its lane is where it is listed; neither is in the hash); the change names the plan's item",
     "measure-row": "the same while it concerns the same measure ID of a Strat2Task-style document or of a measure an item carries; "
                    "carries that measure; a value recorded for it is a `beside` row",
     "objective": "the same while it concerns the same objective ID of a Strat2Task-style document",
     "word": "the same word for the same kind of row; reference content, versioned; a legend item",
     "rule": "the same rule number; reference content, versioned; a legend item",
-    "before": "no longer made (HUB's registry still lists the kind): last time's score is a `Last time` row of `beside` on its row, "
-              "outside the row's hash",
 }
 
 
