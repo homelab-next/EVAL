@@ -92,7 +92,7 @@ class Content(unittest.TestCase):
         self.assertEqual(cited, {i["id"]: i["id"] for i in self.two["items"] if self.last_time(self.two, i["id"])})
 
     def test_how_much_is_carried_forward_in_the_second_cycle(self):
-        """`beside` is not in an item's hash: a row that gains an outcome or shows last time's score is the same item, byte for byte."""
+        """`beside` is not in an item's hash: a row that gains an outcome (and so leaves the lane `Nothing handed in`) or shows last time's score is the same item, byte for byte."""
         old = {i["id"]: i for i in self.one["items"]}
         new = {i["id"]: i for i in self.two["items"]}
         self.assertEqual(sorted(old), sorted(new))                                   # no `before` items are added; none is dropped
@@ -102,6 +102,7 @@ class Content(unittest.TestCase):
             item, kept = dict(new[ident]), dict(old[ident])
             for each in (item, kept):
                 each.pop("beside", None)
+                each.pop("lane", None)                                               # where it is listed, not what it is (D6)
                 each["rests_on"] = [r["id"] for r in each["rests_on"]]               # the input hash of the plan is not in the item's hash
             self.assertEqual(item, kept)                                             # the same item, but for what is beside it
         rows = [i for i in new.values() if i["kind"] in ("row", "measure-row", "objective")]

@@ -36,16 +36,18 @@ Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`,
 
 ## What the guide holds
 
-A guide is Markdown for a person first, the exact data last (contract 17.3, revision 3: EVAL's spine, `evallib/spine/`, is HUB's, and
-`eval describe --json` says `part17_revision: 3`). Under "Needs a person" it lists scoring the ledger and every gap a person could
-close. Under "What to do" the rows to score come first, one table for each source: the row's ID, what was planned, `For` (the
-library). What was handed in goes BESIDE the row, as the `beside` rows of revision 3, printed as one line under the table
-(`<ID>: Outcome: partly: ...; Evidence: ...; Issue: ...; Last time: ...`): the outcome (and, where the item's wording was
-reworded since, what it was written against), the evidence named, the issues logged, last time's score. A row with nothing handed in
-says exactly `nothing was handed in for this row` in the same place. `beside` is not in the row's hash, so a row that gains an
-outcome or shows last time's score is the same item, byte for byte. A measure row carries the measure it concerns and, only where
-the measure has a target, `Success` in plain words (`at least 5`); its recorded value is an `Outcome` row beside it, or
-`no value was recorded`.
+A guide is Markdown for a person first, the exact data last (contract 17.3, revision 4: EVAL's spine, `evallib/spine/`, is HUB's, and
+`eval describe --json` says `part17_revision: 4`). Under "Needs a person" it lists scoring the ledger and every gap a person could
+close. Under "What to do" the rows to score come first, one table for each source, under a heading that names the module (`From plans`):
+the row's ID and what was planned. The module whose item the row scores is the row's `for` (in the hash), not a shown label. What was
+handed in goes BESIDE the row, as the `beside` rows, printed as one line under the table (`<ID>: Outcome: partly: ...; Evidence: ...;
+Issue: ...; Last time: ...`): the outcome (and, where the item's wording was reworded since, what it was written against), the evidence
+named, the issues logged, last time's score. Within a group the rows with something handed in come first; then the lane
+`Nothing handed in` lists the rows with nothing: such a row has no `beside` row and no line (17.12.36). A plan's own lane
+`Already done by record` is kept: the row is listed there with the plan's record beside it (`Plan's record`), and the lane is no score. A
+lane is not in the row's hash, nor is `beside`, so a row that gains an outcome or shows last time's score is the same item, byte for byte.
+A measure row carries the measure it concerns and, only where the measure has a target, `Success` in plain words (`at least 5`); its
+recorded value is an `Outcome` row beside it. A table has at most four `shown` columns.
 EVAL never compares the two. After the work, under HUB's `How to read this`, come the legend: each allowed word and exactly what it
 means, and the rules the scorer applies. The legend is not counted in the two screens.
 
@@ -61,7 +63,7 @@ The scoring words:
 
 Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score beside it
 (a `Last time` row, cited `<row>` or `<row>#<key>` for a correction; objectives too); a row changes only when the plan's wording (or a
-measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3"). A plan that supersedes an earlier one,
+measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3" and "Following revision 4"). A plan that supersedes an earlier one,
 handed in with outcomes written against the earlier one, has each outcome laid beside the new item that rests on the old item, or
 listed under a gap that says the new plan does not carry the item. `examples/` holds two invented cycles made by running the
 library (`python3 examples/make.py FOLDER`); a test makes them again and compares every byte.

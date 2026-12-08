@@ -102,7 +102,7 @@ the end of this page is the current word.
 ## The contract and the checkers
 
 21. **`describe` for `phase`.** `phase.item_kinds` must match `id_shape` and `same_thing` key for key (HUB's `phase_problems`), so the
-    kinds appear there (revision 3: five that EVAL makes and `before`, which HUB still lists). The describe example for `phase` has no `unknown`: the family contract test demands a JSON failure
+    kinds appear there (revision 4: the five that EVAL makes; HUB dropped `before`). The describe example for `phase` has no `unknown`: the family contract test demands a JSON failure
     for it, and 17.2 has `phase` fail on stderr with exit 2.
 21a. `--json` with `--out` prints only the JSON (the reference module does too); 17.2 is silent. `--context` is accepted and only
     checked for existing: EVAL has no private overlay.
@@ -290,6 +290,37 @@ score; three also an outcome or a value) and 13 of the 14 are byte-identical as 
 5. A recorded value is an `Outcome` row, because the labels asked for are `Outcome`, `Issue`, `Evidence` and `Last time`; the text says
    `recorded ...` and the row cites its outcome's `id`.
 6. `For` still repeats the group heading `From plans` (point 6 of revision 2).
+
+## Following revision 4
+
+HUB's revision 4 of part 17 (`docs/contract-17.md`, "What changed from revision 3 to revision 4" in HUB's `adopting.md`). Taken again, unchanged
+but for import paths: `phasedoc.py`, `records.py`, `inputs.py`, `canon.py`, `text.py`, `danger.py`, `registry.py`, `data/registry.toml`; the equality
+tests are kept. `describe` says `part17_revision: 4` and no longer lists the kind `before`.
+
+- **No `beside` row for "nothing handed in" (17.12.36).** The row `Handed in: nothing was handed in for this row` is gone, and so is `no value was
+  recorded` on a measure row. A row with nothing handed in has no `beside` row and no line. The lane says it: within a group the rows with something
+  handed in (an outcome, evidence or an issue) are listed first, with no lane; then the lane `Nothing handed in`. The lane is not in the hash: a
+  row that later gains an outcome leaves the lane and is the same item (a test holds it, and the cycle 2 example shows it). An earlier guide's
+  `Handed in` row is dropped when it is read. The first line of the guide and the gap `GAP-none` still say how many rows have nothing.
+- **`for`.** A row carries `for`, the module whose item it scores (the registry's token, in the hash); the shown label `For` is gone, and the
+  group heading already names the module, so nothing is repeated. Every item hash moved once, because `for` is in it; a row keeps its hash from
+  cycle to cycle.
+- **Narrow tables.** A row's `shown` holds at most `Plan` (a retired item) and `Success`, never four more. `Success` only for a measure with a target.
+- **Catalogue-sized inputs.** EVAL reads no catalogue (a `catalogue`, `text` or `answer` input is listed as not used), so the 16 MiB limit asks nothing
+  of it.
+- **A plan lane `Already done by record`.** PLANS sets it from a record. EVAL keeps the lane on the row as the plan set it and lays the plan item's
+  own `beside` text beside the row as `Plan's record`, naming the plan as the input (the record itself may not be handed in). The lane is where the
+  row is listed and never a score: no `Outcome` is made from it and the row is still to be scored. A test builds a small invented plan with such a lane.
+- **Order.** Items are listed row by row, those with no lane first, then `Already done by record`, then `Nothing handed in`, so the lanes print in
+  that order.
+
+**What is still awkward in revision 4**
+
+1. A lane costs lines: a heading, a blank, and a second table (with its `(every row below is current)` line) for each group. The ten-item example
+   is at exactly 80 lines. For that reason only the `row` items take the lane `Nothing handed in`; a measure row with no value and an objective
+   are not listed in a lane, and nothing says in the guide which measure has no value (the blank ledger's `no-value` word covers it).
+2. A row with only last time's score beside it is in `Nothing handed in`: last time is not this work's input.
+3. A `Plan's record` row names the plan, not the record, because the record may not be handed to EVAL.
 
 ## Where the spec was followed exactly
 
