@@ -220,5 +220,64 @@ class Ledger(unittest.TestCase):
             self.assertEqual((problems, notes), ([], []))        # every allowed word, whatever the evidence, is accepted
 
 
+class Shape(unittest.TestCase):
+    """The ledger's shape is a public hand-off to LEARN: written once in code, once in docs/ledger.md, and the two are held equal."""
+
+    DOC = (EXAMPLES.parent / "docs" / "ledger.md").read_text(encoding="utf-8")
+
+    def test_ledger_describe_prints_the_shape(self):
+        code, out, _ = inproc(["ledger", "describe", "--json"])
+        said = json.loads(out)
+        self.assertEqual((code, said["ok"], said["command"]), (0, True, "ledger describe"))
+        self.assertEqual(said["data"], ledger.shape())
+        self.assertEqual(json.loads(inproc(["ledger", "describe"])[1]), ledger.shape())
+
+    def test_every_key_of_the_shape_is_in_the_form_the_check_reads(self):
+        said = ledger.shape()
+        self.assertEqual(set(said["top"]), ledger.TOP_KEYS)
+        self.assertEqual(set(said["tables"]["row"]), ledger.ROW_KEYS)
+        self.assertEqual(set(said["tables"]["objective"]), ledger.OBJECTIVE_KEYS)
+        self.assertEqual(set(said["row_kinds"]), set(ledger.SCORED))
+        for table in (said["top"], *said["tables"].values()):
+            for key, row in table.items():
+                self.assertEqual(set(row), {"type", "required", "means"}, key)
+
+    def test_the_page_names_every_key_and_every_word(self):
+        said = ledger.shape()
+        for section, table in (("top", said["top"]), ("row", said["tables"]["row"]), ("objective", said["tables"]["objective"])):
+            for key in table:
+                self.assertIn(f"| `{key}` |", self.DOC, f"{section}: {key}")
+        for kind in said["row_kinds"].values():
+            for word in kind["words"]:
+                self.assertIn(f"`{word}`", self.DOC)
+        for key in ("kind", "key", "row", "item", "item_sha256", "library", "score", "reason", "evidence", "replaces", "unplanned", "read"):
+            self.assertIn(key, said["tables"]["row"] if key != "read" else said["tables"]["objective"])
+        for word in (ledger.SCHEMA, "[[row]]", "[[objective]]", "LEARN"):
+            self.assertIn(word, self.DOC)
+
+    def test_the_words_of_the_shape_are_the_words_the_check_allows(self):
+        said = ledger.shape()["row_kinds"]
+        for kind in ledger.SCORED:
+            self.assertEqual(said[kind]["words"], list(ledger.allowed(kind)))
+            self.assertIn("unknown", said[kind]["words"])
+
+    def test_each_shipped_filled_ledger_uses_only_the_shape(self):
+        said = ledger.shape()
+        for cycle in ("cycle1", "cycle2"):
+            text = (EXAMPLES / cycle / "ledger-filled.toml").read_text(encoding="utf-8")
+            data = tomllib.loads(text)
+            self.assertEqual(set(data) - {"row", "objective"}, set(said["top"]) - {"row", "objective"})
+            for row in data["row"]:
+                self.assertLessEqual(set(row), set(said["tables"]["row"]))
+                kind = row.get("kind", "row")
+                self.assertIn(row["score"], said["row_kinds"][kind]["words"])
+            for row in data["objective"]:
+                self.assertLessEqual(set(row), set(said["tables"]["objective"]))
+                self.assertIn(row["score"], said["row_kinds"]["objective"]["words"])
+        second = tomllib.loads((EXAMPLES / "cycle2" / "ledger-filled.toml").read_text(encoding="utf-8"))
+        self.assertTrue(any(r.get("unplanned") for r in second["row"]))
+        self.assertTrue(any(r.get("replaces") for r in second["row"]))
+
+
 if __name__ == "__main__":
     unittest.main()

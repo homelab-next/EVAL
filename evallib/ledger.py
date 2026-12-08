@@ -14,9 +14,49 @@ from .spine import phasedoc, records
 from .spine.text import HEX, TOKEN as PLAIN_TOKEN, is_one_line, is_time
 
 SCHEMA = "eval-ledger/1"
-TOP_KEYS = {"schema", "guide", "by", "made_at", "row", "objective"}
+
+# The ledger's shape, written once here: it is a public hand-off to LEARN (docs/ledger.md says the same in prose, and a test holds
+# the two equal). `required` says whether `eval check` refuses the ledger without the key.
+TOP = {
+    "schema": {"type": "text", "required": True, "means": f"always {SCHEMA}"},
+    "guide": {"type": "text", "required": True,
+              "means": "the data hash (`sha256`) of the guide the ledger was made from: 64 lower-case hex digits"},
+    "by": {"type": "text", "required": True, "means": "who scored: `person:`, `model:` or `persona:` and a name"},
+    "made_at": {"type": "text", "required": True, "means": "when it was scored: UTC, YYYY-MM-DDTHH:MM:SSZ"},
+    "row": {"type": "list of tables", "required": False,
+            "means": "one `[[row]]` for each item row and measure row of the guide, and for each unplanned row and correction"},
+    "objective": {"type": "list of tables", "required": False, "means": "one `[[objective]]` for each objective of the guide"},
+}
+COMMON = {
+    "row": {"type": "text", "required": True, "means": "the guide's item ID (`ROW-`, `MEAS-` or `OBJ-` and the rest): a plain token. "
+            "A row of the guide is never renamed; an unplanned row has an ID of its own, such as UNPLANNED-1"},
+    "kind": {"type": "text", "required": False, "means": "what the guide's row is: `row` (the default) or `measure-row`; in "
+             "`[[objective]]` it is left out"},
+    "library": {"type": "text", "required": False, "means": "the library the planned item or measure came from, as the guide says "
+                "(empty for an unplanned row)"},
+    "item": {"type": "text", "required": False, "means": "the planned item's own ID in that library (`PLN-0001`); the measure's or "
+             "objective's own ID for a measure row or an objective; empty for an unplanned row"},
+    "item_sha256": {"type": "text", "required": False, "means": "the hash (`sha256`) of the guide row when it was scored: with `guide`, "
+                    "it says what was in front of the scorer; empty for an unplanned row"},
+    "score": {"type": "text", "required": True, "means": "one word the guide allows for the row's kind (see `row_kinds`); never "
+              "blank, never a number or a percentage"},
+    "reason": {"type": "text", "required": False, "means": "one line of at most 400 characters; required for `not-applicable`, "
+               "`done-differently` and `partly` on an item row or a measure row, and for an unplanned row (what was done)"},
+    "key": {"type": "text", "required": False, "means": "a plain token naming this row inside the ledger, unique in it; the "
+            "default is `row`. A correction has a new key"},
+    "replaces": {"type": "text", "required": False, "means": "the `key` of the row in this ledger that this row corrects (the same "
+                 "`row`); the replaced row stays where it was, only the newest of a chain is the score"},
+    "unplanned": {"type": "boolean", "required": False, "means": "`true` marks something done that the guide has no row for: a "
+                  "record, not a fault; only for a row the guide does not hold"},
+}
+ROW_ONLY = {"evidence": {"type": "list of text", "required": False,
+                         "means": "what the score relies on: 64-hex hashes and `name:place` locators, nothing else (no path)"}}
+OBJECTIVE_ONLY = {"read": {"type": "list of text", "required": True,
+                           "means": "the guide's row IDs the scorer read before scoring the objective; not empty; each is a row of "
+                                    "the guide or of this ledger"}}
 ROW_KEYS = {"row", "kind", "library", "item", "item_sha256", "score", "reason", "evidence", "key", "replaces", "unplanned"}
 OBJECTIVE_KEYS = {"row", "kind", "library", "item", "item_sha256", "score", "reason", "read", "key", "replaces", "unplanned"}
+TOP_KEYS = set(TOP)
 NEEDS_REASON = ("not-applicable", "done-differently", "partly")
 SCORED = {"row": "item", "measure-row": "measure", "objective": "objective"}
 LEDGER_PREFIX = "LEDGER"
@@ -44,6 +84,37 @@ def allowed(kind):
     """The words a row of this kind may carry: its own, and `unknown`."""
     own = scoring.words(SCORED[kind])
     return own if "unknown" in own else (*own, "unknown")
+
+
+def shape():
+    """The shape of `eval-ledger/1`, as data (`eval ledger describe --json`): every key of the top table and of each kind of row, and
+    the words each kind of row may carry. docs/ledger.md is this, in prose."""
+    def keys(table):
+        return {k: v for k, v in table.items()}
+
+    return {
+        "schema": SCHEMA, "form": "toml",
+        "top": keys(TOP),
+        "tables": {"row": keys({**COMMON, **ROW_ONLY}), "objective": keys({**COMMON, **OBJECTIVE_ONLY})},
+        "row_kinds": {
+            "row": {"table": "row", "scored_by": "item words", "words": list(allowed("row")),
+                    "needs_reason": list(NEEDS_REASON), "takes": "evidence"},
+            "measure-row": {"table": "row", "scored_by": "measure words", "words": list(allowed("measure-row")),
+                            "needs_reason": [w for w in allowed("measure-row") if w in NEEDS_REASON], "takes": "evidence"},
+            "objective": {"table": "objective", "scored_by": "objective words", "words": list(allowed("objective")),
+                          "needs_reason": [], "takes": "read"},
+        },
+        "ids": {"row": "ROW-<library>-<item ID>", "measure-row": "MEAS-<library>-<measure ID>",
+                "objective": "OBJ-<library>-<objective ID>", "unplanned": "any plain token not a row of the guide"},
+        "rules": [
+            "Every row of the guide has exactly one live score: a score is never blank (write unknown), and a row is never dropped.",
+            "A row is never edited: a correction is a new row with a new `key` that `replaces` the old one.",
+            "A score is one of the words of its kind of row; no average, no percentage, no number.",
+            "An unplanned row says in one line what was done (`reason`) and is marked `unplanned = true`; it is not a fault.",
+            "An objective lists the rows read before it was scored (`read`); it is not worked out from them.",
+            "`eval check` reads the form only: it never says that a score is right.",
+        ],
+    }
 
 
 def guide_rows(data):
