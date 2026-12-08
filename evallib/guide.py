@@ -1,4 +1,4 @@
-"""`eval phase`: the scoring guide, as a `phase-document/1` (contract 17.3, revision 3).
+"""`eval phase`: the scoring guide, as a `phase-document/1` (contract 17.3, revision 4).
 
 EVAL is handed phase documents (the plan: what was to be done) and what was written down about what was done (outcomes, issues,
 a Strat2Task-style document with its measures, an earlier guide and an earlier filled ledger). It lays out one row per planned
@@ -6,11 +6,14 @@ item, one per measure and one per objective, puts what was handed in BESIDE each
 says what success would look like only where a measure has a target, and leaves every score blank. It never scores, judges or explains.
 
 How the rows, and what is beside them, are kept as items (the points of docs/notes.md):
-  row / measure-row / objective   one per planned thing; `shown` holds For and, for a measure with a target, Success. Its hash moves
-                                  only when the plan's wording (or the measure) moves, never when something is handed in for it
+  row / measure-row / objective   one per planned thing; `for` is the module whose item it scores (in the hash), `shown` holds only
+                                  Success (a measure with a target) and Plan (a retired item). Its hash moves only when the plan's
+                                  wording (or the measure) moves, never when something is handed in for it
   beside (a row of the item)      what was handed in: Outcome, Evidence, Issue (carried text, the input's hash, the record's `id`) and
-                                  Last time (an earlier ledger's score, cited `<row>#<key>`); where nothing was handed in, one row
-                                  `Handed in: nothing was handed in for this row`, which goes when something arrives
+                                  Last time (an earlier ledger's score, cited `<row>#<key>`); a row with nothing handed in has no
+                                  `beside` row for it (17.12.36): it is listed in the lane `Nothing handed in` (not in the hash)
+  lane                            where a row is listed in its group: none (something handed in), `Already done by record` (the plan
+                                  set it; the plan's own record is beside the row; it is no score), `Nothing handed in`
   word / rule                     the legend (`legend: true`), printed after the work
 """
 
@@ -30,10 +33,12 @@ TARGET = re.compile(r"(?:(at least|at most|exactly)\s+)?([0-9]{1,15})")
 OPS = {"at least": "at-least", "at most": "at-most", "exactly": "equals"}
 OP_WORDS = {"at-least": "at least", "at-most": "at most", "equals": "exactly"}
 KIND_ORDER = ("row", "measure-row", "objective", "word", "rule")
-NOTHING = "nothing was handed in for this row"
-NO_VALUE = "no value was recorded"
-HANDED = "Handed in"
-RANK = {"Handed in": 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2}      # the order of the rows beside an item (an Evidence row follows its Outcome)
+HANDED = "Handed in"                  # the label an earlier revision gave its "nothing" row; read from an earlier guide, it is dropped
+LANE_NONE = "Nothing handed in"
+LANE_PLAN = "Already done by record"
+PLAN_RECORD = "Plan's record"
+LANES = (None, LANE_PLAN, LANE_NONE)         # the order rows are listed in a group: something handed in, done by record, nothing
+RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2}      # the order of the rows beside an item (an Evidence row follows its Outcome)
 NO_KIND = "measure {} does not say whether it measures performance or effectiveness"
 
 
@@ -221,6 +226,10 @@ class Build:
             self.rows[rid] = {"kind": "row", "lib": lib, "iid": iid, "input": inp, "text": item["text"], "retired": state == "retired",
                               "rest": {"input": inp.sha256, "id": iid},
                               "cause": {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name}}
+            if item.get("lane") == LANE_PLAN:         # the plan lists the item as done by a record: kept as its lane, never read as a score
+                self.rows[rid]["plan_lane"] = LANE_PLAN
+                self.rows[rid]["plan_beside"] = [{"label": PLAN_RECORD, "text": b["text"], "input": inp.sha256}
+                                                 for b in item.get("beside") or [] if isinstance(b, dict) and isinstance(b.get("text"), str)]
             measure = valid_measure(item.get("measure"))
             if measure:
                 self.add_measure(lib, measure, {"input": inp.sha256, "id": iid},
@@ -414,28 +423,42 @@ class Build:
     # ---- putting it together
     def beside_of(self, rid, info):
         """The `beside` rows of a guide row, in a fixed order: what was handed in now; what an earlier guide held beside the row
-        whose record is not handed in again (not handed in is not taken back); where nothing was handed in about the work, one row
-        saying so, which goes when something arrives. None of it is in the row's hash."""
+        whose record is not handed in again (not handed in is not taken back); the plan's own record beside an item it lists as already
+        done. Where nothing was handed in there is no row (17.12.36): the lane says it. None of it is in the row's hash."""
         held = self.loaded.hashes()
         rows = list(self.beside.get(rid, []))
         for number, old in enumerate((self.old_items.get(rid) or {}).get("beside") or []):
             if old.get("label") == HANDED or old.get("input") in held or (old.get("label") == "Last time" and self.ledger_read):
                 continue
             rows.append((RANK.get(old.get("label"), 3), old.get("input", ""), 100 + number, dict(old)))
-        if info["kind"] != "objective" and not any(r["label"] in ("Outcome", "Evidence", "Issue") for _, _, _, r in rows):
-            rows.append((RANK[HANDED], "", 0, {"label": HANDED, "input": info["rest"]["input"],
-                                               "text": NO_VALUE if info["kind"] == "measure-row" else NOTHING}))
+        for number, row in enumerate(info.get("plan_beside") or []):
+            rows.append((RANK[PLAN_RECORD], info["rest"]["input"], 50 + number, row))
         return [r for _, _, _, r in sorted(rows, key=lambda t: (t[0], t[1], t[2]))]
 
     def shown_of(self, info):
-        """The `shown` rows of a guide row: For, and Success only where a measure has a target. What was handed in is `beside`."""
-        shown = [{"label": "For", "text": info["lib"]}]
+        """The `shown` rows of a guide row: Success only where a measure has a target, and Plan for a retired item (never more than four
+        columns). The module it is for is `for`; what was handed in is `beside`."""
+        shown = []
         if info.get("retired"):
             shown.append({"label": "Plan", "text": "this item is retired in the plan; it is kept to be scored"})
         said = success_text(info["measure"]) if info["kind"] == "measure-row" else None
         if said:
             shown.append({"label": "Success", "text": said})
         return shown
+
+    def lane_of(self, info, beside):
+        """Where a row is listed in its group (17.3, D6), never what it says: the plan's lane `Already done by record` is kept as the
+        plan set it (it is no score); else a planned item with nothing handed in is under `Nothing handed in`. A measure row and an
+        objective have none: a second heading and table for the few of them would cost more lines than the two screens allow."""
+        if info.get("plan_lane") == LANE_PLAN:
+            return LANE_PLAN
+        if info["kind"] == "row" and not any(r["label"] in ("Outcome", "Evidence", "Issue") for r in beside):
+            return LANE_NONE
+        return None
+
+    def module_of(self, lib):
+        found = self.registry.find(lib) if isinstance(lib, str) else None
+        return found["token"] if found else None
 
     def finish(self):
         # the legend: after the work
@@ -448,9 +471,10 @@ class Build:
         for rid, info in sorted(self.rows.items()):
             group = {"row": f"From {info['lib']}", "measure-row": f"{info['lib']} measures",
                      "objective": f"{info['lib']} objectives"}[info["kind"]]
+            beside = self.beside_of(rid, info)
             self.items[rid] = phasedoc.new_item(rid, info["kind"], info["text"], rests_on=[info["rest"]], group=group, carried=True,
-                                                shown=self.shown_of(info), beside=self.beside_of(rid, info),
-                                                measure=info.get("measure"))
+                                                shown=self.shown_of(info), beside=beside, measure=info.get("measure"),
+                                                lane=self.lane_of(info, beside), for_=self.module_of(info["lib"]))
             self.cause[rid] = info["cause"]
         # not handed in again is not taken back: an earlier item that nothing made this time is kept as it was
         kept_rows = 0
@@ -489,7 +513,7 @@ class Build:
         bare, bare_targets = [], []
         for item in sorted(items.values(), key=lambda i: i["id"]):
             if item["kind"] == "row" and live(item):
-                if not any(r.get("label") != HANDED for r in item.get("beside") or [] if r.get("label") != "Last time"):
+                if not any(r.get("label") in ("Outcome", "Evidence", "Issue") for r in item.get("beside") or []):
                     bare.append(item["id"][4:])
             elif item["kind"] == "measure-row" and live(item):
                 m = item.get("measure") or {}
@@ -576,7 +600,7 @@ def build_loaded(loaded, case=None, made_at=None):
         "library": TOKEN, "version": VERSION, "case": case, "made_at": made_at, "headline": b.headline(),
         "built_from": b.loaded.built_from(),
         "revised_from": {"name": b.old_input.name, "sha256": old["sha256"]} if old else None,
-        "items": [b.items[i] for i in sorted(b.items, key=lambda i: (KIND_ORDER.index(b.items[i]["kind"]), i))],
+        "items": [b.items[i] for i in sorted(b.items, key=lambda i: (KIND_ORDER.index(b.items[i]["kind"]), LANES.index(b.items[i].get("lane")), i))],
         "assumptions": b.assume(), "gaps": b.gaps, "changes": [], "proposed": [], "asked": [], "answers": [],
         "read": sorted(b.read, key=lambda r: (r["id"], r["input"])),
         "unused": [], "suggested_timing": [],

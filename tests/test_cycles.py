@@ -70,7 +70,7 @@ class Cycles(Base):
         self.assertEqual([i for i in second["items"] if i["id"] not in {j["id"] for j in first["items"]}], [])
         for row in ALL:
             self.assertEqual(beside(second, row, "Last time")[0]["input"], next(b["sha256"] for b in second["built_from"] if b["name"] == "ledger.toml"))
-            self.assertFalse([r for r in next(i for i in second["items"] if i["id"] == row)["shown"] if r["label"] == "Last time"])
+            self.assertFalse([r for r in next(i for i in second["items"] if i["id"] == row).get("shown", []) if r["label"] == "Last time"])
 
     def test_the_second_call_with_the_same_inputs_changes_nothing(self):
         _, second, _ = self.second([self.ledger])

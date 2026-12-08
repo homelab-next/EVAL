@@ -8,7 +8,6 @@ from evallib.spine import phasedoc
 from .support import EXAMPLES, T1, T2, Base, Case, inproc, phase, tmp, write
 
 TASKING = EXAMPLES / "cycle1" / "tasking-1.json"
-NOTHING = "nothing was handed in for this row"
 
 
 def rows(data):
@@ -48,7 +47,8 @@ class Rows(Base):
             row = found[f"ROW-plans-PLN-{n:04d}"]
             self.assertEqual((row["text"], row["state"], row.get("carried")), (text, "current", True))
             self.assertEqual(row["rests_on"][0], {"input": self.c.plan_data["sha256"], "id": f"PLN-{n:04d}"})
-            self.assertEqual(shown(row)["For"], "plans")
+            self.assertEqual(row["for"], "plans")                    # `for` (D7), in the hash; no shown label `For`
+            self.assertNotIn("For", shown(row))
             self.assertNotIn("Handed in", shown(row))             # what was handed in is beside the row, not in its hash
 
     def test_rows_are_grouped_under_the_library_they_come_from(self):
@@ -71,14 +71,15 @@ class Rows(Base):
         self.assertEqual(text, "Evidence: checklist:list-1, 1 hash")
         self.assertNotIn("a" * 64, text)
 
-    def test_a_row_with_nothing_handed_in_says_exactly_so_and_is_a_gap_for_a_person(self):
-        """The line is a `beside` row (label `Handed in`), so it is not text of the item: when an outcome arrives the row's hash does not move."""
+    def test_a_row_with_nothing_handed_in_is_in_its_own_lane_and_is_a_gap_for_a_person(self):
+        """The lane is not in the hash: when an outcome arrives the row is unchanged as an item."""
         for n in (9, 10):
             row = f"ROW-plans-PLN-{n:04d}"
-            self.assertEqual(beside(self.data, row), [])
-            self.assertEqual([r["text"] for r in beside_rows(self.data, row)], [NOTHING])
-            self.assertIn(f"{row}: Handed in: {NOTHING}\n", self.text)
-        self.assertEqual(self.text.count(f"Handed in: {NOTHING}"), 2)
+            self.assertEqual(beside_rows(self.data, row), [])           # 17.12.36: no beside row, no line for it
+            self.assertNotIn(f"{row}:", self.text.split("### How to read this")[0].split("## 3.")[1])
+            self.assertEqual(next(i for i in self.data["items"] if i["id"] == row)["lane"], "Nothing handed in")
+        self.assertEqual(self.text.count("*Nothing handed in*"), 1)
+        self.assertNotIn("*Nothing handed in*", "".join(self.text.split("\n**From plans**")[1].split("*Nothing handed in*")[0]))
         gaps = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(gaps["GAP-none"]["for"], "person")
         self.assertIn("2 rows: plans-PLN-0009, plans-PLN-0010", gaps["GAP-none"]["text"])
@@ -119,7 +120,7 @@ class Rows(Base):
     def test_success_is_not_a_constant_and_detail_is_never_printed(self):
         for row in rows(self.data).values():
             self.assertNotIn("Success", shown(row))          # a row has no measure: there is nothing to state
-            self.assertEqual([r["label"] for r in row["shown"]], ["For"])
+            self.assertEqual(row.get("shown", []), [])             # `For` is `for`; the group heading names the module
             self.assertNotIn("detail", row)                  # no string convention is kept in `detail`
         work = phasedoc.text_above(self.text).split("### How to read this")[0]
         self.assertNotIn("as worded", work)
@@ -197,7 +198,8 @@ class Measures(Base):
         self.assertIn("MEAS-s2t-M-01: Outcome: recorded 4", text)
 
     def test_no_value_no_target_and_a_target_in_words_are_each_said_plainly(self):
-        self.assertEqual(phasedoc.text_above(self.text).split("### How to read this")[0].count("Handed in: no value was recorded"), 3)
+        self.assertEqual(phasedoc.text_above(self.text).split("### How to read this")[0].count("Handed in: no value was recorded"), 0)       # no such `beside` row (17.12.36)
+        self.assertFalse([i for i in self.data["items"] if i["kind"] == "measure-row" and "lane" in i])
         ids = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(ids["GAP-targets"]["for"], "person")
         self.assertIn("s2t-M-02 (in words: read it beside the value); s2t-M-03 (none)", ids["GAP-targets"]["text"])
@@ -236,7 +238,9 @@ class Measures(Base):
         self.assertEqual(sorted(said), ["measure M-09 does not say whether it measures performance or effectiveness",
                                         "measure M-10 does not say whether it measures performance or effectiveness"])
         self.assertTrue(all(g["for"] == "person" for g in said.values()))
-        self.assertEqual(phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", text), [*self.c.inputs, path]), ([], []))
+        problems, notes = phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", text), [*self.c.inputs, path])
+        self.assertEqual(problems, [])
+        self.assertTrue(all("more than two screens" in n for n in notes), notes)     # the lane headings of a table that is split cost lines
         self.assertFalse([g for g in data["gaps"] if g["id"].startswith("GAP-kind-") and "M-01" in g["text"]])    # a measure with a kind has none
         self.assertEqual(guide.tasking_measures({"measures": [{"id": "M-1", "indicator": "x"}]})[0]["kind"], None)
 
@@ -248,7 +252,7 @@ class Measures(Base):
 
     def test_an_objective_row_is_scored_by_a_person_who_has_read_its_rows(self):
         obj = next(i for i in self.data["items"] if i["kind"] == "objective")
-        self.assertEqual((obj["id"], [r["label"] for r in obj["shown"]]), ("OBJ-s2t-O-01", ["For"]))
+        self.assertEqual((obj["id"], obj.get("shown", []), obj["for"]), ("OBJ-s2t-O-01", [], "s2t"))
         self.assertIn("RULE-04", [i["id"] for i in self.data["items"] if i["kind"] == "rule"])     # a person scores it: said in the legend
 
     def test_a_strat2task_outcome_gives_a_value_too(self):
@@ -301,13 +305,71 @@ class NoScore(Base):
         self.assertFalse([i for i in data["items"] if i["kind"] == "before"])
 
 
+class Lanes(Base):
+    def test_a_row_that_later_gains_an_outcome_is_unchanged_as_an_item(self):
+        """The lane is outside the hash (D6): `Nothing handed in` goes when an outcome arrives; the item is the same, and no change is made."""
+        bare = self.case(outcomes=())
+        _, first, _ = phase(self, [bare.plan])
+        self.assertEqual({i["lane"] for i in first["items"] if i["kind"] == "row"}, {"Nothing handed in"})
+        bare.outcome(1, "done")
+        _, second, _ = phase(self, [bare.plan, bare.outcomes])
+        one, two = (next(i for i in d["items"] if i["id"] == "ROW-plans-PLN-0001") for d in (first, second))
+        self.assertEqual((one["sha256"], "lane" in two), (two["sha256"], False))
+        self.assertEqual({k: v for k, v in one.items() if k not in ("lane", "beside")}, {k: v for k, v in two.items() if k != "beside"})
+        self.assertEqual(second["changes"], [])
+        text = phasedoc.text_above(phase(self, [bare.plan, bare.outcomes])[2])
+        self.assertIn("*Nothing handed in*", text)
+        self.assertLess(text.index("ROW-plans-PLN-0001"), text.index("*Nothing handed in*"))     # something handed in first, then the lane
+
+    def test_each_row_is_for_the_module_whose_item_it_scores_and_no_label_repeats_it(self):
+        code, data, text = phase(self, [self.case().plan])
+        for item in (i for i in data["items"] if i["kind"] == "row"):
+            self.assertEqual(item["for"], "plans")
+            self.assertNotIn("For", [r["label"] for r in item.get("shown", [])])
+        self.assertNotIn("| For |", text)
+        # `for` is in the hash: the same plan item for another module would be another item
+        self.assertNotEqual(phasedoc.item_sha256({**data["items"][0], "for": "path"}), data["items"][0]["sha256"])
+
+    def test_a_table_has_at_most_four_shown_columns_and_success_only_with_a_target(self):
+        _, data, text = phase(self, [*self.case().inputs, TASKING])
+        for item in data["items"]:
+            labels = [r["label"] for r in item.get("shown", [])]
+            self.assertLessEqual(len(labels), 4)
+            self.assertEqual("Success" in labels, item["kind"] == "measure-row" and bool(item["measure"].get("target") is not None
+                                                                                       or item["measure"].get("target_in_words")))
+
+    def test_a_plan_lane_already_done_by_record_is_shown_with_the_plans_record_and_is_no_score(self):
+        c = self.case(outcomes=())
+        record = "a" * 64
+        items = [phasedoc.new_item(f"PLN-{n:04d}", "item", c.texts[n - 1], rests_on=[]) for n in (1, 2)]
+        items[0] = phasedoc.new_item("PLN-0001", "item", c.texts[0], rests_on=[], lane="Already done by record",
+                                     beside=[{"label": "Outcome", "text": "done, by the weekly record", "input": record}])
+        data = {"library": "plans", "version": "0.1.0", "case": "C-1", "made_at": "2026-12-01T09:00:00Z", "items": items,
+                "headline": "Two planned items.", "built_from": [], "revised_from": None}
+        plan, _ = phasedoc.prepare(data)
+        path = write(c.dir, "PLANS_20261202T090000Z.md", phasedoc.render(plan))
+        _, out, text = phase(self, [path])
+        row, other = (next(i for i in out["items"] if i["id"] == f"ROW-plans-PLN-000{n}") for n in (1, 2))
+        self.assertEqual(row["lane"], "Already done by record")
+        self.assertEqual(other["lane"], "Nothing handed in")
+        self.assertEqual([(r["label"], r["text"]) for r in row["beside"]], [("Plan's record", "done, by the weekly record")])
+        self.assertEqual(row["beside"][0]["input"], plan["sha256"])
+        self.assertIn("ROW-plans-PLN-0001: Plan's record: done, by the weekly record", text)
+        self.assertIn("*Already done by record*", text)
+        # it is no score: the row is still to be scored, with no Outcome beside it, and its hash is the plan's wording alone
+        self.assertFalse([r for r in row["beside"] if r["label"] == "Outcome"])
+        self.assertEqual(phasedoc.check(write(c.dir, "EVAL_20261210T090000Z.md", text), [path])[0], [])
+
+
 class PlugAndPlay(Base):
     def test_handed_only_a_plan_every_row_says_nothing_was_handed_in_and_the_first_line_says_so(self):
         c = self.case()
         code, data, text = phase(self, [c.plan])
         self.assertEqual(code, 0)
         self.assertTrue(text.startswith("# Nothing was handed in for any of the 10 rows"))
-        self.assertEqual(text.count(f"Handed in: {NOTHING}"), 10)
+        self.assertEqual(text.count("Handed in:"), 0)
+        self.assertEqual({i["lane"] for i in data["items"] if i["kind"] == "row"}, {"Nothing handed in"})
+        self.assertEqual(text.count("*Nothing handed in*"), 1)
         self.assertIn("10 rows", next(g for g in data["gaps"] if g["id"] == "GAP-none")["text"])
 
     def test_handed_nothing_it_says_what_it_needs_and_exits_zero(self):
