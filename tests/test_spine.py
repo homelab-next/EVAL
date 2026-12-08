@@ -1,11 +1,13 @@
 """The vendored spine is HUB's, unchanged; the contract documents are HUB's; only the standard library is imported."""
 import ast
+import json
 import re
 import sys
 import tomllib
 import unittest
 
-from .support import HUB, HUB_THERE, REPO
+from evallib.spine import phasedoc
+from .support import HUB, HUB_THERE, REPO, inproc
 
 SPINE = REPO / "evallib" / "spine"
 FILES = ("phasedoc.py", "records.py", "inputs.py", "canon.py", "text.py", "danger.py", "registry.py")
@@ -32,15 +34,27 @@ class Spine(unittest.TestCase):
                 self.assertEqual((REPO / "docs" / name).read_bytes(), (HUB / "docs" / name).read_bytes())
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
-    def test_the_registry_differs_from_hubs_only_in_the_eval_module(self):
-        ours = tomllib.loads((SPINE / "data" / "registry.toml").read_text(encoding="utf-8"))["module"]
-        theirs = tomllib.loads((HUB / "hublib" / "data" / "registry.toml").read_text(encoding="utf-8"))["module"]
-        self.assertEqual([m["token"] for m in ours], [m["token"] for m in theirs])
-        for mine, hub in zip(ours, theirs):
-            if mine["token"] != "eval":
-                self.assertEqual(mine, hub)
-        eval_ours = next(m for m in ours if m["token"] == "eval")
-        self.assertIn("eval-ledger/1", eval_ours["schemas"])
+    def test_the_registry_is_hubs_unchanged(self):
+        """EVAL's kinds and `eval-ledger/1` are in HUB's registry now: EVAL ships HUB's file, with no workaround of its own."""
+        self.assertEqual((SPINE / "data" / "registry.toml").read_bytes(), (HUB / "hublib" / "data" / "registry.toml").read_bytes())
+
+    @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
+    def test_describes_phase_block_equals_hubs_registry_entry_for_eval(self):
+        theirs = next(m for m in tomllib.loads((HUB / "hublib" / "data" / "registry.toml").read_text(encoding="utf-8"))["module"]
+                      if m["token"] == "eval")
+        said = json.loads(inproc(["describe", "--json"])[1])
+        self.assertEqual(said["phase"]["item_kinds"], list(theirs["kinds"]))
+        self.assertEqual(said["phase"]["id_shape"], theirs["kinds"])
+        self.assertEqual(said["phase"]["registry_kinds"], sorted(theirs["kinds"]))
+        for schema in theirs["schemas"]:
+            self.assertIn(schema, said["schemas"])
+        self.assertEqual((theirs["package"], theirs["command"]), ("evallib", "eval"))
+
+    def test_describe_pins_the_revision_of_part_17(self):
+        said = json.loads(inproc(["describe", "--json"])[1])
+        self.assertEqual(said["part17_revision"], 2)
+        self.assertEqual(phasedoc.REVISION, 2)
+        self.assertIn("revision 2", (REPO / "docs" / "contract-17.md").read_text(encoding="utf-8").split("\n")[2])
 
     def test_the_spine_is_present_and_used(self):
         for name in FILES:
