@@ -1,0 +1,188 @@
+# eval-ledger/1: the blank ledger of one guide. Fill every `score` (write unknown, never leave it blank), give a one-line
+# `reason` where the rules ask for one, name the `evidence` relied on, and say who scored and when.
+# Allowed words. item rows: done, done-differently, partly, not-done, not-applicable, unknown; measure rows: met, not-met, no-value, no-target, unknown; objectives: met, partly-met, not-met, unknown.
+# `eval check LEDGER GUIDE` checks the form only; it never says a score is right.
+schema = "eval-ledger/1"
+guide = "3b943a906bf691894ad27184a76bbf11d7d9cbcebe2a874aee365cceba31fe66"   # the data hash of the guide this was made from
+by = "person:scoring-lead"   # who scored: person:, model: or persona:, then a name
+made_at = "2026-12-18T10:00:00Z"   # when it was scored, UTC, YYYY-MM-DDTHH:MM:SSZ
+
+[[row]]
+row = "ROW-plans-PLN-0001"
+kind = "row"
+library = "plans"
+item = "PLN-0001"
+item_sha256 = "1c3121ae9b966e0d8e3e078e4ad4876d75e7895c2eaad35ac20ccc4ed8aa1c6e"
+score = "done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = ["checklist:weekly-list-1"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0002"
+kind = "row"
+library = "plans"
+item = "PLN-0002"
+item_sha256 = "afeff36f9286952ab1463c3ad62c320b2d0aa4aed72930a958381e83c288ac3e"
+score = "done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = ["checklist:weekly-list-2"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0003"
+kind = "row"
+library = "plans"
+item = "PLN-0003"
+item_sha256 = "8b9a7c1598eb91df2a41d78cd3ec3a8c2ac5d1da3b927bbaa08890e3322c3e2e"
+score = "done-differently"
+reason = "Disabled for 30 days first; the owner was asked twice."   # one line; required for not-applicable, done-differently, partly
+evidence = ["ticket:acct-cleanup"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0004"
+kind = "row"
+library = "plans"
+item = "PLN-0004"
+item_sha256 = "041dd8a001a808eec0445d2f712bc125c0cdf30166945afc1d659d28381e0e47"
+score = "partly"
+reason = "Three of five approvers are in place."   # one line; required for not-applicable, done-differently, partly
+evidence = ["ticket:approver-list"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0005"
+kind = "row"
+library = "plans"
+item = "PLN-0005"
+item_sha256 = "d0eecaa4ff5df11ef68003c8368d67ad8591bb5d0c67cb624869dafce3bf9665"
+score = "not-done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = []   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0006"
+kind = "row"
+library = "plans"
+item = "PLN-0006"
+item_sha256 = "8ad8283dc7d65282314a818641f6f63344e7ed9e548a5734c69cfbf1d0abdcbe"
+score = "done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = ["calendar:weekly-check"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0007"
+kind = "row"
+library = "plans"
+item = "PLN-0007"
+item_sha256 = "6574b207e739b4eabc76337624f3d3b0cd2e560275fae04d03d27124a61ab615"
+score = "done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = ["log:weekly-run-1", "log:weekly-run-2"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0008"
+kind = "row"
+library = "plans"
+item = "PLN-0008"
+item_sha256 = "4333ef4ac9dd2d9be12c223272639bcd2f3d6e0ac34f3d998f8200c1ee812320"
+score = "not-applicable"
+reason = "The programme lead briefed the owners already."   # one line; required for not-applicable, done-differently, partly
+evidence = []   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0009"
+kind = "row"
+library = "plans"
+item = "PLN-0009"
+item_sha256 = "bcbeb9423823ae6127c71e474a662262de1db774f61e272f5c2f8a5a98c15c4d"
+score = "done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = ["report:week-3"]   # hashes and name:place locators only
+
+[[row]]
+row = "ROW-plans-PLN-0010"
+kind = "row"
+library = "plans"
+item = "PLN-0010"
+item_sha256 = "4dd7491e58a946b18758ec1711933cb32d3e9ccca7545107d37f4089ac02df38"
+score = "not-done"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = []   # hashes and name:place locators only
+
+[[row]]
+row = "MEAS-s2t-M-01"
+kind = "measure-row"
+library = "s2t"
+item = "M-01"
+item_sha256 = "5d390b109b8c51a910c4cffca70f29743af65cf2a38c2d102b2e8a1a9107506a"
+score = "not-met"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = []   # hashes and name:place locators only
+
+[[row]]
+row = "MEAS-s2t-M-02"
+kind = "measure-row"
+library = "s2t"
+item = "M-02"
+item_sha256 = "fcbe03028b8324d51e5d379f30399b600f2c52b940b1008b1bb5c02956db3185"
+score = "not-met"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = []   # hashes and name:place locators only
+
+[[row]]
+row = "MEAS-s2t-M-03"
+kind = "measure-row"
+library = "s2t"
+item = "M-03"
+item_sha256 = "2cb9ef82e2e7f17f83e502ea20dcd1ec2f5120bb1d57a13c6fadb87e8a8173be"
+score = "no-target"
+reason = ""   # one line; required for not-applicable, done-differently, partly
+evidence = []   # hashes and name:place locators only
+
+[[objective]]
+row = "OBJ-s2t-O-01"
+library = "s2t"
+item = "O-01"
+item_sha256 = "4f85319e0ee55ef05cf132746511c9be287092a570c4fdcb529c65ab69f3ae89"
+score = "partly-met"
+reason = ""   # one line, if you wish
+read = ["ROW-plans-PLN-0001", "ROW-plans-PLN-0002", "ROW-plans-PLN-0003", "ROW-plans-PLN-0004", "ROW-plans-PLN-0005", "ROW-plans-PLN-0006", "ROW-plans-PLN-0007", "ROW-plans-PLN-0008", "MEAS-s2t-M-01"]   # the ROW ids you read before scoring this objective
+
+# A row that no plan asked for is added like this, marked unplanned. It is a record, not a fault:
+# [[row]]
+# row = "UNPLANNED-1"
+# kind = "row"
+# unplanned = true
+# library = ""
+# item = ""
+# item_sha256 = ""
+# score = "done"
+# reason = "what was done"
+# evidence = []
+
+# A correction is a new row that names the old one, never an edit:
+# [[row]]
+# row = "<the same row id>"
+# key = "<a new, unique key>"
+# replaces = "<the key of the row it replaces>"
+
+[[row]]
+row = "UNPLANNED-1"
+kind = "row"
+unplanned = true
+library = "plans"
+item = ""
+item_sha256 = ""
+score = "done"
+reason = "The weekly list was also sent to the audit role."
+evidence = ["mail:audit-copy"]
+
+[[row]]
+row = "ROW-plans-PLN-0004"
+kind = "row"
+key = "ROW-plans-PLN-0004-b"
+replaces = "ROW-plans-PLN-0004"
+library = "plans"
+item = "PLN-0004"
+item_sha256 = "041dd8a001a808eec0445d2f712bc125c0cdf30166945afc1d659d28381e0e47"
+score = "done"
+reason = "The fifth approver was confirmed after the first scoring."
+evidence = ["ticket:approver-list"]

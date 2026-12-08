@@ -1,6 +1,6 @@
 # phase-outcome/1: what was done about one item. Written once; a correction is a new record naming the old one.
 schema = "phase-outcome/1"
-document = "57f1d73c89168df72239afc4793d166bb522e63579f5b344fc9fcf6489c3b820"   # the data hash of the document acted on: a hint
+document = "b2aea867f84222647405cc9ac56cf445572232dae245eda67f48e6e96f53f2eb"   # the data hash of the document acted on: a hint
 result = "done-differently"   # done, done-differently, partly, not-done, not-applicable
 what = "Accounts were disabled for 30 days first instead of being removed."   # one line; required for done-differently and partly
 evidence = ["ticket:acct-cleanup"]   # hashes and locators only
@@ -10,7 +10,7 @@ made_at = "2026-12-03T10:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
 [item]
 library = "plans"
 id = "PLN-0003"
-sha256 = "513577f6dc6c98fea686d888c11768e936e9a45b3db8abedc1dbaf10c631338a"
+sha256 = "862fd3c8d8892795b8991f4626a091baa1146bca386714bb312f9ae64024f987"
 
 # a value is written on the outcome of the act that produced it, once:
 # [[values]]

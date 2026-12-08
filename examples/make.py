@@ -206,6 +206,34 @@ def main(argv):
     must("phase", plan2, two / name1, two / "tasking-1.json", two / "outcomes", two / "issues", two / "ledger-cycle1.toml",
          two / "EVAL_20261210T090000Z.md", "--case", "C-EXAMPLE", "--made-at", T_GUIDE2, "--out", two)
     must("ledger", "new", two / "EVAL_20261217T090000Z.md", "--made-at", "2026-12-18T10:00:00Z", "--out", two)
+    # the second cycle's ledger, filled the same way: a correction names the row it replaces, an unplanned row is marked
+    blank2 = (two / "LEDGER_20261218T100000Z.toml").read_text(encoding="utf-8")
+    led2 = blank2.replace('by = "person:"', f'by = "{SCORER}"')
+    led2 = score(led2, rows[0], "done", evidence=["checklist:weekly-list-1"])
+    led2 = score(led2, rows[1], "done", evidence=["checklist:weekly-list-2"])
+    led2 = score(led2, rows[2], "done-differently", "Disabled for 30 days first; the owner was asked twice.", ["ticket:acct-cleanup"])
+    led2 = score(led2, rows[3], "partly", "Three of five approvers are in place.", ["ticket:approver-list"])
+    led2 = score(led2, rows[4], "not-done")
+    led2 = score(led2, rows[5], "done", evidence=["calendar:weekly-check"])
+    led2 = score(led2, rows[6], "done", evidence=["log:weekly-run-1", "log:weekly-run-2"])
+    led2 = score(led2, rows[7], "not-applicable", "The programme lead briefed the owners already.")
+    led2 = score(led2, rows[8], "done", evidence=["report:week-3"])
+    led2 = score(led2, rows[9], "not-done")
+    led2 = score(led2, "MEAS-s2t-M-01", "not-met")
+    led2 = score(led2, "MEAS-s2t-M-02", "not-met")
+    led2 = score(led2, "MEAS-s2t-M-03", "no-target")
+    led2 = score(led2, "OBJ-s2t-O-01", "partly-met", read=rows[:8] + ["MEAS-s2t-M-01"])
+    sha4 = next(i["sha256"] for i in phasedoc.parse(two / "EVAL_20261217T090000Z.md")[0]["items"] if i["id"] == rows[3])
+    led2 = led2.rstrip("\n") + (
+        '\n\n[[row]]\nrow = "UNPLANNED-1"\nkind = "row"\nunplanned = true\nlibrary = "plans"\nitem = ""\nitem_sha256 = ""\n'
+        'score = "done"\nreason = "The weekly list was also sent to the audit role."\nevidence = ["mail:audit-copy"]\n'
+        f'\n[[row]]\nrow = "{rows[3]}"\nkind = "row"\nkey = "{rows[3]}-b"\nreplaces = "{rows[3]}"\nlibrary = "plans"\nitem = "PLN-0004"\n'
+        f'item_sha256 = "{sha4}"\nscore = "done"\nreason = "The fifth approver was confirmed after the first scoring."\n'
+        'evidence = ["ticket:approver-list"]\n')
+    filled2 = two / "ledger-filled.toml"
+    filled2.write_text(led2, encoding="utf-8")
+    code, out, err = eval_cli("check", filled2, two / "EVAL_20261217T090000Z.md")
+    assert code == 0, (out, err)
     return 0
 
 
