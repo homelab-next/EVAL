@@ -2,8 +2,61 @@
 
 EVAL: Effectiveness, Variances, Assessment, Ledger.
 
-**Status: outline only.** Nothing is built yet. `docs/outline.md` says what this phase is for.
+**EVAL scores nothing.** It says how to score what was done against what was planned, and it checks that a filled ledger is
+complete. A person or an agent does the scoring. A filled ledger is a stated record, not a proof. This is usable for exercises only:
+no person has reviewed it.
 
-EVAL is the accountability phase. It is handed what was planned and what was written down about what was done, and it hands back a scoring guide and a blank ledger. It does not score: a person or an agent does. It takes no action.
+EVAL is a phase module of the family of plan libraries. It is handed documents (the plan that was acted on, the outcomes and issues
+written about it, the measures of a Strat2Task-style document, its own earlier guide and an earlier filled ledger) and hands back ONE
+Markdown document: the scoring guide. For each planned item, measure and objective the guide says what was planned, puts what was
+handed in beside it, says how to score, and leaves the score blank. It takes no action, keeps nothing between calls and reads no
+clock. Python standard library only; Apache-2.0.
 
-Licence: Apache-2.0.
+```sh
+python3 -m evallib phase examples/cycle1/PLANS_20261201T090000Z.md examples/cycle1/outcomes examples/cycle1/issues examples/cycle1/tasking-1.json --case C-EXAMPLE --made-at 2026-12-10T09:00:00Z
+python3 -m evallib ledger new examples/cycle1/EVAL_20261210T090000Z.md --made-at 2026-12-11T10:00:00Z
+python3 -m evallib check examples/cycle1/ledger-filled.toml examples/cycle1/EVAL_20261210T090000Z.md
+python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_20261210T090000Z.md  # exit 1: every score is blank
+```
+
+## The commands
+
+| Command | What it does |
+|---|---|
+| `eval phase [INPUT...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--json]` | the scoring guide, a `phase-document/1` (contract 17.2); `--out` needs `--made-at` and prints the file's NAME; a file is never written over |
+| `eval ledger new GUIDE [--out DIR --made-at TIME]` | the blank ledger of a guide, a TOML form (`eval-ledger/1`) |
+| `eval check LEDGER [GUIDE] [--earlier LEDGER]` | the FORM of a filled ledger; never whether a score is right. Exit 0 complete, 1 a form problem, 3 only notes, 2 unreadable |
+| `eval outcome new DOCUMENT ITEM`, `eval issue new [DOCUMENT] [ITEM]` | the family's blank forms (17.9) |
+| `eval record check FILE` | the form of a filled outcome or issue |
+| `eval describe`, `catalogue`, `get`, `list`, `gaps` | the family surface; EVAL's reference content is its scoring words and rules |
+| `python3 -m evallib.mcp` | a read-only MCP server: `eval_describe`, `eval_phase`, `eval_check_ledger` |
+
+Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`, `phase` prints only the data block as one line.
+
+## What the guide holds
+
+A guide is Markdown for a person first, the exact data last (contract 17.3). Under "Needs a person" it lists scoring the ledger and
+every gap a person could close. Under "What to do" it prints, once, the legend (each allowed word and exactly what it means, and the
+rules the scorer applies), then one table per source: the row's ID, what was planned, and what was handed in beside it (an outcome,
+whether the item's wording is the same or was reworded since, the issues logged, the evidence named; or exactly `nothing was handed
+in for this row`). A measure shows the recorded value beside its target in plain words (`recorded 4; target at least 5`, or `no value
+was recorded`). EVAL never compares the two.
+
+The scoring words:
+
+| For | Words |
+|---|---|
+| an item | `done`, `done-differently`, `partly`, `not-done`, `not-applicable`, `unknown` |
+| a measure | `met`, `not-met`, `no-value`, `no-target` |
+| an objective | `met`, `partly-met`, `not-met`, `unknown`: a person's assessment, never an average |
+
+## The cycle
+
+Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score beside it as
+carried text, and almost nothing else changes (see `docs/notes.md`). `examples/` holds two invented cycles made by running the
+library (`python3 examples/make.py FOLDER`); a test makes them again and compares every byte.
+
+## More
+
+`docs/outline.md` (what EVAL is for), `docs/phase-spec.md` (what `phase` does), `docs/contract-17.md` (the phase-document
+contract, from the HUB repository), `docs/notes.md` (every point settled while building), `docs/testing.md` (the tests).

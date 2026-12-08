@@ -1,0 +1,39 @@
+# Testing
+
+Run the whole suite from the repository root:
+
+    python3 -m unittest discover -t . -s tests
+
+It needs only the Python standard library. Where the sibling repository HUB lies beside this one (`../HUB`), the tests that use HUB's
+code read it from there, never write into it, and run HUB's independent checker and conformance kit against `eval phase`; where it
+does not, those tests are skipped cleanly and the suite still means something: the same rules are re-stated in EVAL's own tests.
+
+| File | What it holds |
+|---|---|
+| `test_spine.py` | each vendored file of `evallib/spine/` equals HUB's, the contract documents equal HUB's, only the standard library is imported |
+| `test_phase.py` | the phase spec row by row: rows, what is beside them, measures, the legend, gaps, plug and play, replay, input order, arguments, exit codes; a grep that no output holds a filled score |
+| `test_cycles.py` | last time's score beside each row as carried text; a score never makes a row a changed item; the second call changes nothing |
+| `test_ledger.py` | the form check, with one-break mutations (a dropped row, a blank score, a word of the wrong kind, a missing reason, an edited row, an unplanned row without the mark, an objective with no rows read) |
+| `test_independent.py` | every guide passes HUB's `hublib.lint`, from the file alone and with its inputs, and the library's own check agrees |
+| `test_conformance.py` | HUB's conformance kit against `eval phase`, and the same rules re-stated |
+| `test_examples.py` | the examples are made again by `examples/make.py` and compared byte for byte; what they hold |
+| `test_family.py`, `test_mcp.py`, `test_contract.py` | the family surface, the MCP server, and the family's shared contract test (copied unchanged; `contract_shapes.json` holds the shapes that may only grow) |
+| `test_fuzz.py` | a seeded fuzz of hostile inputs and ledgers: never a traceback; every guide passes the library's own check |
+| `test_tmp_hygiene.py`, `test_privacy.py` | every temporary folder is removed by its exact path; no private data, no trailer in the history |
+
+Knobs:
+
+- `EVAL_FUZZ=N` rounds of the fuzz (the default, 700, takes about ten seconds); `EVAL_FUZZ_SEED=S` the seed.
+- `CONTRACT_WRITE_SHAPES=1` rewrites `tests/contract_shapes.json` (only when a schema's number goes up).
+
+## Making the examples again
+
+`examples/make.py FOLDER` runs the library and writes `cycle1/` and `cycle2/` into FOLDER (it refuses a folder that has them). To
+refresh the committed ones after a change on purpose, remove `examples/cycle1` and `examples/cycle2` by those two exact paths and run
+`python3 examples/make.py examples`. The scores in the filled ledger are a scripted stand-in for a scorer: invented, made by text
+replacement, and accepted by `eval check`.
+
+## Temporary folders
+
+Tests make folders only through `tests/support.py`, which removes each by its exact path when the test ends. No test globs or
+deletes anything else, and `test_tmp_hygiene.py` holds that by reading the code.
