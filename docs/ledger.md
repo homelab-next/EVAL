@@ -89,8 +89,8 @@ What each word means is in the guide's legend (`WORD-item-done` and the rest) an
 
 ## What a guide does with a ledger
 
-Handed a filled ledger beside its next cycle, `eval phase` shows last time's score for each row as one carried line (a `before`
-item, `last time: <score>: <reason>`), apart from the row, so that a score never moves the row's hash. The `before` item of a row
-rests on that row of the ledger (`ledger-row` cause); that of an objective, which a ledger keeps under `[[objective]]` and not in its
-list `row`, is a `record` cause by the ledger's hash alone. Only the newest scored ledger is used; a row that a later row `replaces`
-is not shown.
+Handed a filled ledger beside its next cycle, `eval phase` shows last time's score for each row as a `Last time` row of the row's `beside`
+(`<score>: <reason>`), outside the row's hash, so that a score never moves it. The `beside` row names the ledger's hash and cites the
+ledger's row as `<row>#<key>` where it has a `key` (a correction) and `<row>` otherwise; an objective, which a ledger keeps under
+`[[objective]]`, is cited the same way (the registry's `citable` lists name both). Only the newest scored ledger is used; a row that
+a later row `replaces` is not shown. No key of the ledger changed in revision 3.

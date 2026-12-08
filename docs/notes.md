@@ -102,7 +102,7 @@ the end of this page is the current word.
 ## The contract and the checkers
 
 21. **`describe` for `phase`.** `phase.item_kinds` must match `id_shape` and `same_thing` key for key (HUB's `phase_problems`), so the
-    seven kinds appear there. The describe example for `phase` has no `unknown`: the family contract test demands a JSON failure
+    kinds appear there (revision 3: five that EVAL makes and `before`, which HUB still lists). The describe example for `phase` has no `unknown`: the family contract test demands a JSON failure
     for it, and 17.2 has `phase` fail on stderr with exit 2.
 21a. `--json` with `--out` prints only the JSON (the reference module does too); 17.2 is silent. `--context` is accepted and only
     checked for existing: EVAL has no private overlay.
@@ -222,6 +222,74 @@ the whole legend.
    compares the texts only when the earlier guide is handed in.
 8. A row that was handed an outcome AND a new issue at once is one change with one cause (the first, by key). 17.5 has one cause for
    a change.
+
+## Following revision 3
+
+HUB's `phasedoc.py`, `records.py`, `inputs.py`, `registry.py` (`canon.py`, `text.py` and `danger.py` did not change), `registry.toml` and
+`contract-17.md` are copied again, unchanged; the equality tests stay. `describe --json` says `part17_revision: 3`, and the kind `found` is gone from
+`describe` (HUB's registry dropped it).
+
+**What changed**
+
+- **What was handed in is `beside` the row, not in it.** A row's `shown` is `For` (and `Plan` where the plan retired the item, and `Success` where
+  a measure has a target). Its `beside` rows are `Outcome` (the result, `reworded since` or `(written against: ...)` where the wording moved, and
+  the outcome's own words), `Evidence` (`none named` or the locators; a bare hash is counted), `Issue` (`<kind>: <what>`), a recorded value (an
+  `Outcome` row on the measure row: `recorded 4 systems`) and `Last time` (`<score>: <reason>`). Each is carried text, names its `input` (the hash of
+  the record) and its `id` where the record has one: an outcome's or issue's own `id`; a ledger row cited `<row>#<key>` where it has a `key` (a
+  correction) and `<row>` otherwise, an objective too (the registry's `citable` lists). `beside` is not in the hash: a row that gains an outcome or
+  shows last time's score is the same item, byte for byte (a test holds it). The `before` items and the `detail` convention (`handed in: <keys>`) are
+  gone: not handed in again is not taken back by carrying the old guide's `beside` rows whose record is not handed in again (the checker accepts a
+  row whose input is not handed in only if the earlier guide holds it). A `Last time` row is carried only where no scored ledger is handed in.
+- **Where `nothing was handed in for this row` lives.** The spine prints a row's `beside` rows and nothing for a row with none, and the sentence
+  cannot be text of the item (then the hash would move when an outcome arrives). So it is a `beside` row, label `Handed in`, naming the plan's
+  (or the tasking's) hash as its input; it is dropped as soon as an outcome, an issue or an earlier guide's carried row exists. The measure row's is
+  `no value was recorded`. An objective has no such row. A row that has only last time's score still says it: last time is not this work's input.
+- **Causes.** An outcome, an issue or a score changes no item, so only the plan's wording or a measure's moves a row. A row's change names the
+  plan's item (`upstream-item`) or the Strat2Task-style document that words the measure (`record`); where a measure is carried by a plan item and
+  worded by another document too and both moved, the first is the cause and the other is `also`. A row rests on its plan item alone.
+- **A measure with no kind** (neither the table's key nor the row's `kind` says `mop` or `moe`) has `kind: null` and a gap `measure <id> does not
+  say whether it measures performance or effectiveness` (for a person). It is never read as `mop`.
+- **`concerns` and `under`** on a handed-in item are read by the spine and not needed: no row carries them, there is no `Concerns` column and no
+  string in `detail`. `detail` is no longer used at all.
+- **A superseding plan.** Handed a plan that `supersedes` an earlier one (which is handed in too) together with outcomes written against the
+  earlier one, EVAL lays each outcome beside every new item that rests on the old item (`rests_on` names the superseded document's hash and the old
+  item's ID); the wording is `same` where the text is the same, else `(written against: <old text>)`. An outcome for an item the new plan did not
+  carry is not laid anywhere: the gap `an outcome names an item the superseded plan held and the new plan does not carry: <library> item <ID>
+  (<why>, by <by>)` gives the reason from `not_carried`, for a person (section 2). The test uses HUB's own supersede example. EVAL's own guide never
+  supersedes (`describe` has no `phase.supersede`), so that kit rule is not run for it; `beside-does-not-edit-an-item` holds.
+- **Section 5 lists only gaps not for a person** (spine); EVAL's gaps are almost all for a person, so section 5 is a count line.
+- **An older guide of revision 2** handed in is read: its `before` and `found` items are retired and its rows are rebuilt (a row of revision 2 had
+  `Handed in` in its hash, so every row of it moves once, with the plan's item as the cause).
+
+**How long**, sections 1 to 5, `phasedoc.screen_lines`, the legend (51 lines) not counted:
+
+| Guide | Revision 2 | Revision 3 |
+|---|---|---|
+| the example, cycle 1 | 80 | 77 |
+| the example, cycle 2 | 97 | 80 |
+
+Both fit two screens now (tests hold them at 80 or fewer). To get there the example's outcome and issue texts are shorter (a `beside` line
+that is over 120 characters costs lines), the two assumptions say less and the headline is `Scoring guide, 10 rows, 3 measures, 1 objective: EVAL
+scores nothing; 2 rows have nothing handed in.` Cycle 2 is exactly 80: one more gap or one long line does not fit. The legend is not counted.
+
+**Carried forward in cycle 2** (a test holds it): of the 35 items of cycle 1, 34 are byte-identical in cycle 2 (the same `sha256`); the one that
+changed is the reworded item's row. No item is added. All 14 rows, measures and objectives of cycle 1 gain something beside them (last time's
+score; three also an outcome or a value) and 13 of the 14 are byte-identical as items. In revision 2 it was 31 of 35 with 14 `before` items added.
+
+**What is still awkward in revision 3**
+
+1. **HUB's registry still lists `before`** for EVAL, so `describe` must list it (the kit needs `same_thing` to match the registry); it says
+   `no longer made`. *Designer: drop `before` from the entry, as `found` was.*
+2. **A `beside` row has to name an input.** `nothing was handed in for this row` is not carried from any input; it names the plan's hash, which
+   is true of where the row came from and says nothing else. A rule "a row with no `beside` prints this line" would need no row at all.
+3. **A beside line costs lines.** It is one line under the table for each item, and `<ID>: ` is 20 or more characters of it: a row with an
+   outcome, its evidence, an issue and last time's score is two or three screen lines. The two screens hold for the ten-item example only because the
+   example's texts are short.
+4. **`also` is rare.** Nothing in the shipped examples has two causes; it arises only where a measure is carried by a plan item and worded by another
+   document too. Most changes in EVAL have one cause, the plan's wording.
+5. A recorded value is an `Outcome` row, because the labels asked for are `Outcome`, `Issue`, `Evidence` and `Last time`; the text says
+   `recorded ...` and the row cites its outcome's `id`.
+6. `For` still repeats the group heading `From plans` (point 6 of revision 2).
 
 ## Where the spec was followed exactly
 

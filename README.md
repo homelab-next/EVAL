@@ -36,12 +36,16 @@ Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`,
 
 ## What the guide holds
 
-A guide is Markdown for a person first, the exact data last (contract 17.3, revision 2: EVAL's spine, `evallib/spine/`, is HUB's, and
-`eval describe --json` says `part17_revision: 2`). Under "Needs a person" it lists scoring the ledger and every gap a person could
+A guide is Markdown for a person first, the exact data last (contract 17.3, revision 3: EVAL's spine, `evallib/spine/`, is HUB's, and
+`eval describe --json` says `part17_revision: 3`). Under "Needs a person" it lists scoring the ledger and every gap a person could
 close. Under "What to do" the rows to score come first, one table for each source: the row's ID, what was planned, `For` (the
-library), and `Handed in` beside it (an outcome, whether the item's wording is the same or was reworded since, the issues logged, the
-evidence named; or exactly `nothing was handed in for this row`). A measure row carries the measure it concerns and, only where
-the measure has a target, `Success` in plain words (`at least 5`); its `Handed in` is the recorded value or `no value was recorded`.
+library). What was handed in goes BESIDE the row, as the `beside` rows of revision 3, printed as one line under the table
+(`<ID>: Outcome: partly: ...; Evidence: ...; Issue: ...; Last time: ...`): the outcome (and, where the item's wording was
+reworded since, what it was written against), the evidence named, the issues logged, last time's score. A row with nothing handed in
+says exactly `nothing was handed in for this row` in the same place. `beside` is not in the row's hash, so a row that gains an
+outcome or shows last time's score is the same item, byte for byte. A measure row carries the measure it concerns and, only where
+the measure has a target, `Success` in plain words (`at least 5`); its recorded value is an `Outcome` row beside it, or
+`no value was recorded`.
 EVAL never compares the two. After the work, under HUB's `How to read this`, come the legend: each allowed word and exactly what it
 means, and the rules the scorer applies. The legend is not counted in the two screens.
 
@@ -55,10 +59,11 @@ The scoring words:
 
 ## The cycle
 
-Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score under it as
-one carried line, apart from the row so that a score never moves the row's hash; a row changes only when the plan's wording or what
-was handed in for it changes, and the change names the outcome, issue or ledger row that caused it (see `docs/notes.md`, "Following
-revision 2"). `examples/` holds two invented cycles made by running the
+Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score beside it
+(a `Last time` row, cited `<row>` or `<row>#<key>` for a correction; objectives too); a row changes only when the plan's wording (or a
+measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3"). A plan that supersedes an earlier one,
+handed in with outcomes written against the earlier one, has each outcome laid beside the new item that rests on the old item, or
+listed under a gap that says the new plan does not carry the item. `examples/` holds two invented cycles made by running the
 library (`python3 examples/make.py FOLDER`); a test makes them again and compares every byte.
 
 ## More

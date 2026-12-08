@@ -10,9 +10,10 @@ does not, those tests are skipped cleanly and the suite still means something: t
 
 | File | What it holds |
 |---|---|
-| `test_spine.py` | each vendored file of `evallib/spine/` equals HUB's, the registry and the contract documents equal HUB's, `describe`'s `phase` block equals HUB's registry entry for `eval`, `part17_revision` is 2, only the standard library is imported |
+| `test_spine.py` | each vendored file of `evallib/spine/` equals HUB's, the registry and the contract documents equal HUB's, `describe`'s `phase` block equals HUB's registry entry for `eval`, `part17_revision` is 3, only the standard library is imported |
 | `test_phase.py` | the phase spec row by row: rows, what is beside them, measures, the legend, gaps, plug and play, replay, input order, arguments, exit codes; a grep that no output holds a filled score |
-| `test_cycles.py` | last time's score under each row as carried text; a score never moves a row's hash; a new outcome or issue changes its row with a cause of its kind; not handed in again is not taken back; the second call changes nothing |
+| `test_cycles.py` | last time's score beside each row (`beside`, cited `<row>#<key>`); a score, outcome or issue moves no item's hash and makes no change; one change with several causes; not handed in again is not taken back; the second call changes nothing |
+| `test_supersede.py` | HUB's supersede example: an outcome written against the superseded plan beside the new item that rests on the old one, or under a gap with the `not_carried` reason |
 | `test_ledger.py` | the form check, with one-break mutations (a dropped row, a blank score, a word of the wrong kind, a missing reason, an edited row, an unplanned row without the mark, an objective with no rows read); the ledger's shape (`eval ledger describe`, `docs/ledger.md` and the shipped filled ledgers hold the same keys and words) |
 | `test_independent.py` | every guide passes HUB's `hublib.lint`, from the file alone and with its inputs, and the library's own check agrees |
 | `test_conformance.py` | HUB's conformance kit against `eval phase`, and the same rules re-stated |
