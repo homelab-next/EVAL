@@ -1,0 +1,1059 @@
+{
+ "library-answer/1 check": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.complete": [
+   "bool"
+  ],
+  "data.notes": [
+   "list"
+  ],
+  "data.problems": [
+   "list"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 gaps": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.items": [
+   "list"
+  ],
+  "data.more": [
+   "int"
+  ],
+  "data.total": [
+   "int"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 get": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.for": [
+   "str"
+  ],
+  "data.id": [
+   "str"
+  ],
+  "data.kind": [
+   "str"
+  ],
+  "data.means": [
+   "str"
+  ],
+  "data.sha256": [
+   "str"
+  ],
+  "data.title": [
+   "str"
+  ],
+  "data.word": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 issue new": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.schema": [
+   "str"
+  ],
+  "data.text": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 ledger new": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.schema": [
+   "str"
+  ],
+  "data.text": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 list": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.items": [
+   "list"
+  ],
+  "data.items[]": [
+   "dict"
+  ],
+  "data.items[].id": [
+   "str"
+  ],
+  "data.items[].kind": [
+   "str"
+  ],
+  "data.items[].sha256": [
+   "str"
+  ],
+  "data.items[].text": [
+   "str"
+  ],
+  "data.items[].title": [
+   "str"
+  ],
+  "data.more": [
+   "int"
+  ],
+  "data.total": [
+   "int"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 outcome new": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.schema": [
+   "str"
+  ],
+  "data.text": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-answer/1 record check": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.counts": [
+   "bool"
+  ],
+  "data.problems": [
+   "list"
+  ],
+  "data.schema": [
+   "str"
+  ],
+  "data.sha256": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "dict"
+  ],
+  "trust.line": [
+   "str"
+  ],
+  "trust.scope": [
+   "NoneType"
+  ],
+  "trust.status": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ]
+ },
+ "library-catalogue/1 catalogue": {
+  "": [
+   "dict"
+  ],
+  "content_sha256": [
+   "str"
+  ],
+  "items": [
+   "list"
+  ],
+  "items[]": [
+   "dict"
+  ],
+  "items[].id": [
+   "str"
+  ],
+  "items[].kind": [
+   "str"
+  ],
+  "items[].sections": [
+   "list"
+  ],
+  "items[].sha256": [
+   "str"
+  ],
+  "items[].status": [
+   "NoneType"
+  ],
+  "items[].title": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "schema": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ],
+  "vocab": [
+   "dict"
+  ],
+  "vocab.scoring": [
+   "str"
+  ]
+ },
+ "library-describe/1 describe": {
+  "": [
+   "dict"
+  ],
+  "commands": [
+   "list"
+  ],
+  "commands[]": [
+   "dict"
+  ],
+  "commands[].action_effect": [
+   "str"
+  ],
+  "commands[].arguments": [
+   "list"
+  ],
+  "commands[].arguments[]": [
+   "str"
+  ],
+  "commands[].emits": [
+   "str"
+  ],
+  "commands[].example": [
+   "list"
+  ],
+  "commands[].example[]": [
+   "str"
+  ],
+  "commands[].name": [
+   "str"
+  ],
+  "commands[].unknown": [
+   "list"
+  ],
+  "commands[].unknown[]": [
+   "str"
+  ],
+  "contract": [
+   "int"
+  ],
+  "exit": [
+   "dict"
+  ],
+  "exit.0": [
+   "str"
+  ],
+  "exit.1": [
+   "str"
+  ],
+  "exit.2": [
+   "str"
+  ],
+  "exit.3": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "limits": [
+   "dict"
+  ],
+  "limits.document_bytes": [
+   "int"
+  ],
+  "limits.record_bytes": [
+   "int"
+  ],
+  "limits.screen": [
+   "str"
+  ],
+  "limits.text": [
+   "int"
+  ],
+  "phase": [
+   "dict"
+  ],
+  "phase.also_takes": [
+   "str"
+  ],
+  "phase.case_work": [
+   "list"
+  ],
+  "phase.case_work[]": [
+   "str"
+  ],
+  "phase.catalogues": [
+   "list"
+  ],
+  "phase.complete_input": [
+   "str"
+  ],
+  "phase.id_shape": [
+   "dict"
+  ],
+  "phase.id_shape.before": [
+   "str"
+  ],
+  "phase.id_shape.found": [
+   "str"
+  ],
+  "phase.id_shape.measure-row": [
+   "str"
+  ],
+  "phase.id_shape.objective": [
+   "str"
+  ],
+  "phase.id_shape.row": [
+   "str"
+  ],
+  "phase.id_shape.rule": [
+   "str"
+  ],
+  "phase.id_shape.word": [
+   "str"
+  ],
+  "phase.inputs": [
+   "list"
+  ],
+  "phase.inputs[]": [
+   "str"
+  ],
+  "phase.item_kinds": [
+   "list"
+  ],
+  "phase.item_kinds[]": [
+   "str"
+  ],
+  "phase.reference_content": [
+   "list"
+  ],
+  "phase.reference_content[]": [
+   "str"
+  ],
+  "phase.registry_kinds": [
+   "list"
+  ],
+  "phase.registry_kinds[]": [
+   "str"
+  ],
+  "phase.same_thing": [
+   "dict"
+  ],
+  "phase.same_thing.before": [
+   "str"
+  ],
+  "phase.same_thing.found": [
+   "str"
+  ],
+  "phase.same_thing.measure-row": [
+   "str"
+  ],
+  "phase.same_thing.objective": [
+   "str"
+  ],
+  "phase.same_thing.row": [
+   "str"
+  ],
+  "phase.same_thing.rule": [
+   "str"
+  ],
+  "phase.same_thing.word": [
+   "str"
+  ],
+  "phase.siblings": [
+   "list"
+  ],
+  "private_inputs": [
+   "list"
+  ],
+  "private_inputs[]": [
+   "str"
+  ],
+  "schema": [
+   "str"
+  ],
+  "schemas": [
+   "dict"
+  ],
+  "schemas.eval-ledger/1": [
+   "dict"
+  ],
+  "schemas.eval-ledger/1.form": [
+   "str"
+  ],
+  "schemas.eval-ledger/1.hash": [
+   "NoneType"
+  ],
+  "schemas.eval-ledger/1.maps": [
+   "list"
+  ],
+  "schemas.eval-ledger/1.private": [
+   "bool"
+  ],
+  "schemas.library-answer/1": [
+   "dict"
+  ],
+  "schemas.library-answer/1.hash": [
+   "NoneType"
+  ],
+  "schemas.library-answer/1.maps": [
+   "list"
+  ],
+  "schemas.library-answer/1.private": [
+   "bool"
+  ],
+  "schemas.library-catalogue/1": [
+   "dict"
+  ],
+  "schemas.library-catalogue/1.hash": [
+   "dict"
+  ],
+  "schemas.library-catalogue/1.hash.field": [
+   "str"
+  ],
+  "schemas.library-catalogue/1.hash.without": [
+   "list"
+  ],
+  "schemas.library-catalogue/1.hash.without[]": [
+   "str"
+  ],
+  "schemas.library-catalogue/1.maps": [
+   "list"
+  ],
+  "schemas.library-catalogue/1.private": [
+   "bool"
+  ],
+  "schemas.library-describe/1": [
+   "dict"
+  ],
+  "schemas.library-describe/1.hash": [
+   "NoneType"
+  ],
+  "schemas.library-describe/1.maps": [
+   "list"
+  ],
+  "schemas.library-describe/1.private": [
+   "bool"
+  ],
+  "schemas.phase-document/1": [
+   "dict"
+  ],
+  "schemas.phase-document/1.form": [
+   "str"
+  ],
+  "schemas.phase-document/1.hash": [
+   "dict"
+  ],
+  "schemas.phase-document/1.hash.field": [
+   "str"
+  ],
+  "schemas.phase-document/1.hash.without": [
+   "list"
+  ],
+  "schemas.phase-document/1.hash.without[]": [
+   "str"
+  ],
+  "schemas.phase-document/1.maps": [
+   "list"
+  ],
+  "schemas.phase-document/1.private": [
+   "bool"
+  ],
+  "schemas.phase-issue/1": [
+   "dict"
+  ],
+  "schemas.phase-issue/1.form": [
+   "str"
+  ],
+  "schemas.phase-issue/1.hash": [
+   "NoneType"
+  ],
+  "schemas.phase-issue/1.maps": [
+   "list"
+  ],
+  "schemas.phase-issue/1.private": [
+   "bool"
+  ],
+  "schemas.phase-outcome/1": [
+   "dict"
+  ],
+  "schemas.phase-outcome/1.form": [
+   "str"
+  ],
+  "schemas.phase-outcome/1.hash": [
+   "NoneType"
+  ],
+  "schemas.phase-outcome/1.maps": [
+   "list"
+  ],
+  "schemas.phase-outcome/1.private": [
+   "bool"
+  ],
+  "title": [
+   "str"
+  ],
+  "tools": [
+   "list"
+  ],
+  "tools[]": [
+   "dict"
+  ],
+  "tools[].command": [
+   "str"
+  ],
+  "tools[].name": [
+   "str"
+  ],
+  "version": [
+   "str"
+  ],
+  "vocab": [
+   "dict"
+  ],
+  "vocab.action_effect": [
+   "list"
+  ],
+  "vocab.action_effect[]": [
+   "str"
+  ],
+  "vocab.item_words": [
+   "list"
+  ],
+  "vocab.item_words[]": [
+   "dict"
+  ],
+  "vocab.item_words[].means": [
+   "str"
+  ],
+  "vocab.item_words[].word": [
+   "str"
+  ],
+  "vocab.kinds": [
+   "list"
+  ],
+  "vocab.kinds[]": [
+   "str"
+  ],
+  "vocab.measure_words": [
+   "list"
+  ],
+  "vocab.measure_words[]": [
+   "dict"
+  ],
+  "vocab.measure_words[].means": [
+   "str"
+  ],
+  "vocab.measure_words[].word": [
+   "str"
+  ],
+  "vocab.objective_words": [
+   "list"
+  ],
+  "vocab.objective_words[]": [
+   "dict"
+  ],
+  "vocab.objective_words[].means": [
+   "str"
+  ],
+  "vocab.objective_words[].word": [
+   "str"
+  ],
+  "vocab.rules": [
+   "list"
+  ],
+  "vocab.rules[]": [
+   "dict"
+  ],
+  "vocab.rules[].id": [
+   "str"
+  ],
+  "vocab.rules[].text": [
+   "str"
+  ],
+  "vocab.scoring_version": [
+   "str"
+  ],
+  "vocab.status": [
+   "list"
+  ],
+  "vocab.status[]": [
+   "dict"
+  ],
+  "vocab.status[].means": [
+   "str"
+  ],
+  "vocab.status[].tier": [
+   "str"
+  ],
+  "vocab.status[].word": [
+   "str"
+  ],
+  "vocab.status_scope": [
+   "NoneType"
+  ]
+ },
+ "phase-document/1 phase": {
+  "": [
+   "dict"
+  ],
+  "answers": [
+   "list"
+  ],
+  "asked": [
+   "list"
+  ],
+  "assumptions": [
+   "list"
+  ],
+  "assumptions[]": [
+   "dict"
+  ],
+  "assumptions[].id": [
+   "str"
+  ],
+  "assumptions[].stands_for": [
+   "str"
+  ],
+  "assumptions[].text": [
+   "str"
+  ],
+  "built_from": [
+   "list"
+  ],
+  "built_from[]": [
+   "dict"
+  ],
+  "built_from[].kind": [
+   "str"
+  ],
+  "built_from[].members": [
+   "int"
+  ],
+  "built_from[].name": [
+   "str"
+  ],
+  "built_from[].sha256": [
+   "str"
+  ],
+  "case": [
+   "str"
+  ],
+  "changes": [
+   "list"
+  ],
+  "for_a_person": [
+   "list"
+  ],
+  "for_a_person[]": [
+   "dict"
+  ],
+  "for_a_person[].carried": [
+   "bool"
+  ],
+  "for_a_person[].id": [
+   "str"
+  ],
+  "for_a_person[].kind": [
+   "str"
+  ],
+  "for_a_person[].text": [
+   "str"
+  ],
+  "gaps": [
+   "list"
+  ],
+  "gaps[]": [
+   "dict"
+  ],
+  "gaps[].carried": [
+   "bool"
+  ],
+  "gaps[].closes": [
+   "str"
+  ],
+  "gaps[].for": [
+   "str"
+  ],
+  "gaps[].id": [
+   "str"
+  ],
+  "gaps[].text": [
+   "str"
+  ],
+  "headline": [
+   "str"
+  ],
+  "items": [
+   "list"
+  ],
+  "items[]": [
+   "dict"
+  ],
+  "items[].carried": [
+   "bool"
+  ],
+  "items[].detail": [
+   "str"
+  ],
+  "items[].group": [
+   "str"
+  ],
+  "items[].id": [
+   "str"
+  ],
+  "items[].kind": [
+   "str"
+  ],
+  "items[].rests_on": [
+   "list"
+  ],
+  "items[].rests_on[]": [
+   "dict"
+  ],
+  "items[].rests_on[].id": [
+   "str"
+  ],
+  "items[].rests_on[].input": [
+   "str"
+  ],
+  "items[].sha256": [
+   "str"
+  ],
+  "items[].state": [
+   "str"
+  ],
+  "items[].text": [
+   "str"
+  ],
+  "library": [
+   "str"
+  ],
+  "made_at": [
+   "str"
+  ],
+  "proposed": [
+   "list"
+  ],
+  "read": [
+   "list"
+  ],
+  "revised_from": [
+   "NoneType"
+  ],
+  "schema": [
+   "str"
+  ],
+  "sha256": [
+   "str"
+  ],
+  "suggested_timing": [
+   "list"
+  ],
+  "text_sha256": [
+   "str"
+  ],
+  "unused": [
+   "list"
+  ],
+  "version": [
+   "str"
+  ]
+ }
+}
