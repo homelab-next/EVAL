@@ -4,6 +4,10 @@ Every place where contract 17 (`docs/contract-17.md`), the phase spec (`docs/pha
 contradicted each other, or were awkward for EVAL, and what was done. These go back to the designer. Where a point is a defect of the
 contract or of HUB's code and not of EVAL, it says so.
 
+Points 1 to 15, 22 and the table of lengths were written for the first adoption (part 17 before revision 2). Revision 2 answered most
+of them: "Following revision 2", at the end, says what holds now. Where a point below says what EVAL does and revision 2 changed it,
+the end of this page is the current word.
+
 ## What the guide is made of
 
 1. **A row cannot hold what was handed in beside it.** An item is one line of at most 400 characters (17.12.1) and its hash covers
@@ -133,6 +137,91 @@ or a plan with more than a few gaps, does not. The guide fits two screens in the
 exceed it with a note from both checkers. The savings made so far: the success column is dropped when it is constant, the word and
 rule tables are one table, texts are short, a `GAP-none` line is one line. What would help: allow the legend to sit in section 8
 (or print it from a list the reader already has), or give EVAL four screens.
+
+## Following revision 2
+
+EVAL's spine is HUB's (`phasedoc.py`, `records.py`, `inputs.py`, `contract-17.md`, `registry.toml`, copied unchanged; a test holds each
+equal where HUB lies beside), `describe --json` says `part17_revision: 2`, and the guide is `phasedoc.render`: EVAL no longer renders
+section 3 or seals its own text (points 8 and the table of lengths of the first adoption are gone with `evallib/render.py`).
+
+**What changed**
+
+- **The legend after the work.** The `word` and `rule` items are `legend: true`. The rows to score come first; HUB's `### How to read
+  this` and the words and rules come after, and are not counted in the two screens. The hand-made "How to score" frame is gone.
+- **`shown`, not `detail`.** A row's `shown` is `For` (the library), `Handed in` (the outcomes, issues and evidence, carried text) and,
+  on a measure row that has a target, `Success` (`at least 5`, or the target's own words). There is no constant "as worded". `detail`
+  is data and is never printed: on a row it holds the keys of what is in `Handed in` (see below). An objective has `For` only.
+- **`found` is gone** as an item (point 1): what was handed in for a row is the row's own `Handed in`. A row's hash now moves when the
+  plan's wording moves or when something new is handed in for it, and its change is caused by that input (below), not by the plan item.
+- **Measures.** A `measure` on any handed-in item (`{id, kind, indicator, target, target_in_words}`) makes a `measure-row` that
+  carries it (cause: the item, `upstream-item`). A Strat2Task-style `measures` is read as before and now also becomes a `measure`: the
+  table's key (`mop`, `moe`) is the kind, `at least|at most|exactly N` is `{op, value}`, a bare whole number is the number, anything
+  else (a decimal, `more than 3`, a sentence) is `null` with `target_in_words` (cause: `record`, the tasking's own ID). The row
+  concerns the measure; the old "the task's row names its measures" detail (point 13) is gone.
+- **Causes.** A row changed by a new outcome is caused by `outcome` (the outcome's hash; an outcome has no ID, so none is named), by a
+  new issue `issue`, by a value of a Strat2Task-style outcome `record`; a row changed by the plan's wording or by a measure's
+  wording `upstream-item` or `record`. A `before` line is caused by `ledger-row` (the ledger and the row's ID, and it rests on that
+  row). A row rests on its plan item and on the issues handed in for it.
+- **Registry.** HUB's registry has EVAL's kinds and `eval-ledger/1`; EVAL's own copy is deleted (the file is HUB's, byte for byte). A
+  test holds EVAL's `describe` `phase` block equal to HUB's entry (item kinds, ID shapes, schemas); `id_shape` is now the registry's
+  regular expressions, where it was prose.
+- **No stripping.** `_safe` is gone: the spine's reasons never quote the input; EVAL's own reasons for a record that is not whole say
+  `eval record check` says what is wrong (the form's own messages quote keys of the record, which can hold a path).
+- **The ledger** is written down (`docs/ledger.md`, `eval ledger describe --json`) and each cycle ships a filled one.
+
+**The decision on last time's score** (point 6 of the task). Revision 2 puts `shown` in an item's hash. Last time's score in a row's
+`shown` would move the row's hash from no score to a score in the second cycle, and again whenever a row is scored again: every row
+changes at every cycle, with a cause that is only "the ledger", and the ledger's `item_sha256` (the hash of the row when it was scored)
+could never match the row of the next guide. So it stays a separate carried `before` item under its row (`↳ B-...`), caused by the
+ledger row. The row's own hash does not move with a score; it moves with what is handed in. The `before` text no longer says "the row
+was worded differently then" (the row moves for other reasons too): it says `(the plan's wording was different then)` only where the
+earlier guide is handed in and the row it held when scored has other wording.
+
+**Not handed in is not taken back, for a text that holds several things.** `Handed in` is one text of at most 400 characters:
+segments joined with ` | `, and `and N more` where they do not fit. A segment has no ID in the text, so the row's `detail` (data, never
+printed) holds the keys of the segments. A later guide reads them to keep a segment whose record is not handed in again, and to see
+which segment is new (the cause of the row's change). Handed nothing at all about a row, the text says `nothing was handed in for this
+row`, and one gap `GAP-none` lists those rows (it was one gap each: they were printed twice, in sections 2 and 5).
+
+**How long**, sections 1 to 5, as `phasedoc.screen_lines` counts (a line of over 120 characters counts as the lines it wraps to), with
+the legend (51 lines, five tables) not counted:
+
+| Guide | Before | After | The legend |
+|---|---|---|---|
+| the example, cycle 1: ten items, three measures, one objective, eight outcomes, two issues | 106 | 80 | 51, not counted |
+| the example, cycle 2: the same, the earlier ledger and guide, one reworded item, two more outcomes | 109 | 97 | 51, not counted |
+| the test's case: ten items, eight outcomes, two issues | 80 | 47 | |
+
+The first cycle's guide now fits two screens (a test holds it at 80). What remains in cycle 2 is last time's score: 14 `before` lines,
+one line each, and three lines of longer text that wrap. The whole file is 139 and 184 lines (it was 112 and 142): the legend is five
+tables of 51 lines where it was one of 27, and it is not counted, so a reader of sections 1 to 5 sees the work first. The first
+cycle only just fits (80 of 80): a row is over 120 characters once an outcome is beside it, so it costs two lines, and one more
+row, or one more gap, does not fit.
+
+**Carried forward in cycle 2** (a test holds these): 10 of the 14 rows, measures and objectives keep their hash; the four that changed
+are the reworded item (cause: the plan item), two rows that now have an outcome and one measure that now has a value (cause:
+the outcome). 31 of the 35 items of cycle 1 are the same, byte for byte, and 14 `before` items are added. The kept ones include
+the whole legend.
+
+**What was still awkward in revision 2**
+
+1. A `before` line needs a row of its own in the table (its ID, `↳ B-...`, and a Kind column in a table that holds two kinds). It
+   costs a line for each row scored. A row of `shown` would cost none and moves the row's hash (above). *Designer: either let an item
+   carry a part that is outside its hash (a `shown` row marked `carried-over`), or accept it.*
+2. **An outcome and an issue have no `id`** (the issue has the lesson ID, 17.12.9, which a cause may not name). A cause by hash alone
+   cannot tell which of several new outcomes changed a row: the change names the first one that is new. A change has one cause.
+3. **A ledger's `[[objective]]` rows are not in `inputs.row_ids`** (it reads the list `row` only), so an objective's `before` line
+   cannot rest on, or be caused by, a `ledger-row`: it is a `record` cause by the ledger's hash. *Designer: read `objective` too.*
+4. **HUB's registry still lists `found`**, which EVAL no longer makes. The describe keeps it (a test holds describe equal to the
+   registry): it says it is only kept where an older guide that holds one is handed in. *Designer: drop `found` from the entry.*
+5. **A measure's kind is a guess** where a Strat2Task-style row is in a list with no `kind` (neither the table's key nor the row's
+   own `mop` or `moe`): it is read as `mop`, because a `measure` must have a kind.
+6. `For` repeats the group heading `From plans`. It is what the task asked for; a reader gains nothing from it in a one-library plan.
+7. **The ledger's `item_sha256` is the hash of the guide's row**, which now moves with what is handed in. It still says what was in
+   front of the scorer (with `guide`), but a later guide can no longer tell from it alone that the plan's wording had changed: it
+   compares the texts only when the earlier guide is handed in.
+8. A row that was handed an outcome AND a new issue at once is one change with one cause (the first, by key). 17.5 has one cause for
+   a change.
 
 ## Where the spec was followed exactly
 

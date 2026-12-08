@@ -25,6 +25,7 @@ python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_
 |---|---|
 | `eval phase [INPUT...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--json]` | the scoring guide, a `phase-document/1` (contract 17.2); `--out` needs `--made-at` and prints the file's NAME; a file is never written over |
 | `eval ledger new GUIDE [--out DIR --made-at TIME]` | the blank ledger of a guide, a TOML form (`eval-ledger/1`) |
+| `eval ledger describe [--json]` | the shape of `eval-ledger/1`: every key, every allowed word (`docs/ledger.md`; a public hand-off to LEARN) |
 | `eval check LEDGER [GUIDE] [--earlier LEDGER]` | the FORM of a filled ledger; never whether a score is right. Exit 0 complete, 1 a form problem, 3 only notes, 2 unreadable |
 | `eval outcome new DOCUMENT ITEM`, `eval issue new [DOCUMENT] [ITEM]` | the family's blank forms (17.9) |
 | `eval record check FILE` | the form of a filled outcome or issue |
@@ -35,12 +36,14 @@ Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`,
 
 ## What the guide holds
 
-A guide is Markdown for a person first, the exact data last (contract 17.3). Under "Needs a person" it lists scoring the ledger and
-every gap a person could close. Under "What to do" it prints, once, the legend (each allowed word and exactly what it means, and the
-rules the scorer applies), then one table per source: the row's ID, what was planned, and what was handed in beside it (an outcome,
-whether the item's wording is the same or was reworded since, the issues logged, the evidence named; or exactly `nothing was handed
-in for this row`). A measure shows the recorded value beside its target in plain words (`recorded 4; target at least 5`, or `no value
-was recorded`). EVAL never compares the two.
+A guide is Markdown for a person first, the exact data last (contract 17.3, revision 2: EVAL's spine, `evallib/spine/`, is HUB's, and
+`eval describe --json` says `part17_revision: 2`). Under "Needs a person" it lists scoring the ledger and every gap a person could
+close. Under "What to do" the rows to score come first, one table for each source: the row's ID, what was planned, `For` (the
+library), and `Handed in` beside it (an outcome, whether the item's wording is the same or was reworded since, the issues logged, the
+evidence named; or exactly `nothing was handed in for this row`). A measure row carries the measure it concerns and, only where
+the measure has a target, `Success` in plain words (`at least 5`); its `Handed in` is the recorded value or `no value was recorded`.
+EVAL never compares the two. After the work, under HUB's `How to read this`, come the legend: each allowed word and exactly what it
+means, and the rules the scorer applies. The legend is not counted in the two screens.
 
 The scoring words:
 
@@ -52,11 +55,13 @@ The scoring words:
 
 ## The cycle
 
-Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score beside it as
-carried text, and almost nothing else changes (see `docs/notes.md`). `examples/` holds two invented cycles made by running the
+Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score under it as
+one carried line, apart from the row so that a score never moves the row's hash; a row changes only when the plan's wording or what
+was handed in for it changes, and the change names the outcome, issue or ledger row that caused it (see `docs/notes.md`, "Following
+revision 2"). `examples/` holds two invented cycles made by running the
 library (`python3 examples/make.py FOLDER`); a test makes them again and compares every byte.
 
 ## More
 
-`docs/outline.md` (what EVAL is for), `docs/phase-spec.md` (what `phase` does), `docs/contract-17.md` (the phase-document
+`docs/ledger.md` (the ledger's shape), `docs/outline.md` (what EVAL is for), `docs/phase-spec.md` (what `phase` does), `docs/contract-17.md` (the phase-document
 contract, from the HUB repository), `docs/notes.md` (every point settled while building), `docs/testing.md` (the tests).
