@@ -44,7 +44,7 @@ class Tools(Base):
         rows = [i for i in data["items"] if i["kind"] == "row"]
         self.assertEqual(len(rows), 10)
         self.assertEqual(data["sha256"], phasedoc.data_hash(data))
-        self.assertTrue(any(i["kind"] == "found" and i["text"].startswith("outcome done") for i in data["items"]))
+        self.assertTrue(any(r["text"].startswith("outcome done") for i in data["items"] if i["kind"] == "row" for r in i["shown"] if r["label"] == "Handed in"))
         self.assertEqual(result["content"][0]["text"][:2], "# ")
         # the same call twice is the same bytes; nothing is kept
         self.assertEqual(call("eval_phase", {"documents": [plan], "records": [outcome, issue], "case": "C-1", "made_at": T1}), result)

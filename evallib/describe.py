@@ -28,6 +28,8 @@ COMMANDS = (
      "example": ["phase", PLAN, OUTCOMES, ISSUES, TASKING, "--case", "C-1", "--made-at", T1, "--json"]},
     {"name": "ledger new", "emits": ANSWER, "arguments": ["guide", "out", "made-at", "json"], "action_effect": "read-only",
      "example": ["ledger", "new", GUIDE, "--json"], "unknown": ["ledger", "new", "no-such-guide.md", "--json"]},
+    {"name": "ledger describe", "emits": ANSWER, "arguments": ["json"], "action_effect": "read-only",
+     "example": ["ledger", "describe", "--json"]},
     {"name": "check", "emits": ANSWER, "arguments": ["ledger", "guide", "earlier", "json"], "action_effect": "read-only",
      "example": ["check", LEDGER, GUIDE, "--json"], "unknown": ["check", "no-such-ledger.toml", "--json"]},
     {"name": "outcome new", "emits": ANSWER, "arguments": ["document", "item", "json"], "action_effect": "read-only",
@@ -39,31 +41,28 @@ COMMANDS = (
 )
 TOOLS = (("describe", "describe"), ("phase", "phase"), ("check_ledger", "check"))
 
-ITEM_KINDS = {
-    "row": "ROW-<library>-<the planned item's ID>",
-    "measure-row": "MEAS-<library>-<the measure's ID>",
-    "objective": "OBJ-<library>-<the objective's ID>",
-    "word": "WORD-<item|measure|objective>-<word>",
-    "rule": "RULE-<two digits>",
-    "found": "F- and 8 hex digits of a hash of the record and the row",
-    "before": "B- and 8 hex digits of a hash of the row",
-}
 SAME = {
     "row": "the same while it concerns the same item of the same library: the ID is the library and the item's ID; the hash moves "
-           "only when the plan's own wording of the item moves",
-    "measure-row": "the same while it concerns the same measure ID of a Strat2Task-style document",
+           "when the plan's wording of the item moves or when something new is handed in for it (its `shown`), and the change names "
+           "the cause: the plan's item, an outcome or an issue",
+    "measure-row": "the same while it concerns the same measure ID of a Strat2Task-style document or of a measure an item carries; "
+                   "carries that measure",
     "objective": "the same while it concerns the same objective ID of a Strat2Task-style document",
-    "word": "the same word for the same kind of row; reference content, versioned",
-    "rule": "the same rule number; reference content, versioned",
-    "found": "one line of what was handed in for a row, the same while the same record is handed in for the same row",
-    "before": "last time's score for a row, carried from an earlier filled ledger: one per row",
+    "word": "the same word for the same kind of row; reference content, versioned; a legend item",
+    "rule": "the same rule number; reference content, versioned; a legend item",
+    "found": "no longer made: one line of what was handed in used to be an item of its own; now `Handed in` of the row. Kept as it "
+             "was only where an earlier guide that holds one is handed in",
+    "before": "last time's score for a row, carried from an earlier filled ledger: one per row, apart from the row so that a score "
+              "never moves the row's hash; rests on the ledger's row",
 }
 
 
 def build():
     registry = registry_module.default().find("eval")
+    kinds = dict(registry["kinds"])
     return {
         "schema": contract.DESCRIBE, "contract": contract.CONTRACT, "library": contract.TOKEN, "version": __version__,
+        "part17_revision": phasedoc.REVISION,
         "title": "Effectiveness, Variances, Assessment, Ledger: how to score what was done against what was planned; "
                  "it scores nothing",
         "schemas": {
@@ -96,8 +95,8 @@ def build():
                    "record_bytes": 200000, "screen": f"{phasedoc.SCREEN_LINES} lines of at most {phasedoc.SCREEN_WIDTH} characters"},
         "phase": {
             "inputs": ["phase-document", "record", "folder"],
-            "item_kinds": list(ITEM_KINDS),
-            "id_shape": dict(ITEM_KINDS),
+            "item_kinds": list(kinds),
+            "id_shape": kinds,
             "same_thing": dict(SAME),
             "catalogues": [],
             "siblings": [],

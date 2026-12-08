@@ -11,7 +11,8 @@ from .support import HUB, HUB_THERE, REGISTRY, REPO, T1, T2, Base, Case, inproc,
 
 RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap", "bad-path-is-exit-2", "out-needs-made-at",
          "never-overwrites", "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact",
-         "every-change-has-a-cause", "outcome-never-edits-an-item", "describe-says-17-7", "checkers-agree", "no-path-machine-or-account")
+         "every-change-has-a-cause", "outcome-never-edits-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround",
+         "a-view-is-not-a-case-document", "checkers-agree", "no-path-machine-or-account")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")

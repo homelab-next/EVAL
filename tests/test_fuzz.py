@@ -6,7 +6,7 @@ import os
 import random
 import unittest
 
-from evallib import cli, guide, ledger, mcp, render
+from evallib import cli, guide, ledger, mcp
 from evallib.spine import phasedoc, records
 from .support import EXAMPLES, T1, inproc, tmp, write
 
@@ -101,7 +101,7 @@ class Fuzz(unittest.TestCase):
             made_at = rnd.choice([None, T1])
             try:
                 data = guide.build(paths, rnd.choice([None, "C-1", "x" * 150, "42"]), made_at)
-                text = render.render(data)
+                text = phasedoc.render(data)
             except Exception as error:          # noqa: BLE001
                 faults.append((round_, "build", repr(error)[:200]))
                 continue

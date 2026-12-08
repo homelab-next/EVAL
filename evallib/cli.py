@@ -7,11 +7,12 @@ input that could not be used (phase), or a ledger with only notes (check).
 """
 
 import argparse
+import json
 import sys
 import traceback
 from pathlib import Path
 
-from . import contract, describe, guide, ledger, reference, render
+from . import contract, describe, guide, ledger, reference
 from .spine import inputs, phasedoc, records, registry as registry_module
 from .spine.canon import canonical, dumps
 from .spine.text import is_time, safe_id
@@ -47,6 +48,7 @@ def parser():
     sub.add_parser("gaps", parents=[common], help="gaps in the reference content (none)")
     sub.add_parser("phase", help="the scoring guide: one Markdown document, every score left blank")
     led = sub.add_parser("ledger", help="the blank ledger").add_subparsers(dest="verb", parser_class=Parser, required=True)
+    led.add_parser("describe", parents=[common], help="the shape of eval-ledger/1: every key, every word")
     new = led.add_parser("new", parents=[common], help="print the blank ledger of a guide (eval-ledger/1, TOML)")
     new.add_argument("guide")
     new.add_argument("--out")
@@ -138,7 +140,7 @@ def _phase(args):
     if args.out and not Path(args.out).is_dir():
         return _stop("--out is a folder that does not exist")
     data = guide.build(args.inputs, args.case, args.made_at)
-    text = render.render(data)
+    text = phasedoc.render(data)
     code = phasedoc.exit_code(data)
     if args.out:
         try:
@@ -179,6 +181,9 @@ def _run(args, as_json):
                      + f"total: {said['total']}\n", as_json)
     if command == "gaps":
         return _done("gaps", {"items": [], "total": 0, "more": 0}, "no gaps: the words and rules are whole\ntotal: 0\n", as_json)
+    if command == "ledger" and args.verb == "describe":
+        said = ledger.shape()
+        return _done("ledger describe", said, json.dumps(said, indent=1, sort_keys=True, ensure_ascii=True) + "\n", as_json)
     if command == "ledger":
         full = "ledger new"
         if args.made_at is not None and not is_time(args.made_at):

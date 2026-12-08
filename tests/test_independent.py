@@ -64,6 +64,26 @@ class Independent(Base):
                 found = lint.check_with_inputs(path, [str(p) for p in inputs], self.table)
                 self.assertEqual(found[0], [], found)
 
+    def test_the_independent_checker_on_the_command_line_with_the_registry(self):
+        """`python3 -m hublib.lint FILE [INPUT ...] --registry FILE`, as HUB's adopting page says to run it: no problem, no note."""
+        import subprocess
+        env = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(HUB)}
+        for cycle, name in (("cycle1", "EVAL_20261210T090000Z.md"), ("cycle2", "EVAL_20261217T090000Z.md")):
+            folder = EXAMPLES / cycle
+            inputs = [str(p) for p in sorted(folder.iterdir()) if p.name != name and not p.name.startswith(("LEDGER_", "ledger-blank"))
+                      and p.name not in ("ledger-filled.toml", "decision-1.json")]
+            for args in ([], inputs):
+                with self.subTest(f"{cycle} {'with inputs' if args else 'alone'}"):
+                    done = subprocess.run([sys.executable, "-B", "-m", "hublib.lint", str(folder / name), *args, "--registry", str(REGISTRY)],
+                                          capture_output=True, env=env, timeout=120, cwd=str(HUB.parent))
+                    out = done.stdout.decode("utf-8")
+                    self.assertEqual(done.returncode, 0 if cycle == "cycle1" else 3, out + done.stderr.decode("utf-8"))   # 3: notes only
+                    self.assertIn("0 problems", out)
+                    if cycle == "cycle1":
+                        self.assertIn("0 notes", out)                     # the ten-item guide fits two screens
+                    else:
+                        self.assertIn("more than two screens", out)       # last time's scores take the second cycle past them
+
     def test_a_second_cycle_with_the_earlier_guide_and_ledger(self):
         c = self.case()
         out = tmp(self)

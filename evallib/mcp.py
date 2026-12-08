@@ -11,7 +11,7 @@ import json
 import sys
 import traceback
 
-from . import __version__, describe, guide, ledger, render
+from . import __version__, describe, guide, ledger
 from .spine import inputs, phasedoc
 from .spine.canon import canonical
 from .spine.text import is_time
@@ -164,7 +164,7 @@ class Server:
                 structured, text = describe.build(), "EVAL describes itself: see structuredContent"
             elif name == "eval_phase":
                 structured = run_phase(arguments)
-                text = render.render(structured)
+                text = phasedoc.render(structured)
             else:
                 structured = run_check(arguments)
                 text = "complete" if structured["complete"] else "\n".join([*structured["problems"], *structured["notes"]])
