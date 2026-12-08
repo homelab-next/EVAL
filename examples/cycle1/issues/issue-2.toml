@@ -1,0 +1,12 @@
+# phase-issue/1: a note made on the spot when something got in the way. No analysis.
+schema = "phase-issue/1"
+phase = "plans"   # the module's token, so it can be routed when no item is named
+kind = "unclear"   # blocked, missing, wrong, unclear, slow, other
+what = "The weekly counts have no agreed unit."   # one line
+by = "person:operations-role"
+made_at = "2026-12-06T11:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
+
+# [item]   # name the item if there is one
+# library = ""
+# id = ""
+# sha256 = ""

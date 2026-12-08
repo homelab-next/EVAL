@@ -1,0 +1,13 @@
+{
+ "about": {
+  "item": "PLN-0003",
+  "item_sha256": "513577f6dc6c98fea686d888c11768e936e9a45b3db8abedc1dbaf10c631338a",
+  "library": "plans"
+ },
+ "by": "person:planning-role",
+ "decision": "accept",
+ "id": "dec-reword",
+ "made_at": "2026-12-14T09:00:00Z",
+ "reason": "The wording now says the owner is asked twice.",
+ "schema": "phase-decision/1"
+}

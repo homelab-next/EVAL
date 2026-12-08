@@ -1,0 +1,43 @@
+{
+ "id": "TK-PLN-0002",
+ "library": "s2t",
+ "measures": {
+  "moe": [
+   {
+    "id": "M-02",
+    "indicator": "days an unclaimed account stays",
+    "kind": "moe",
+    "question": "How long did an unclaimed account stay?",
+    "target": "gone within the agreed window",
+    "target_by": "person:programme-role"
+   },
+   {
+    "id": "M-03",
+    "indicator": "shared accounts found at the weekly check",
+    "kind": "moe",
+    "question": "How many accounts were shared?"
+   }
+  ],
+  "mop": [
+   {
+    "id": "M-01",
+    "indicator": "count at the weekly check",
+    "kind": "mop",
+    "question": "How many systems were checked this week?",
+    "target": "at least 5",
+    "target_by": "person:programme-role"
+   }
+  ]
+ },
+ "schema": "s2t-tasking/2",
+ "task": {
+  "id": "PLN-0002"
+ },
+ "trace": [
+  {
+   "id": "O-01",
+   "level": "objective",
+   "statement": "Every system has a claimed owner and a weekly check."
+  }
+ ]
+}

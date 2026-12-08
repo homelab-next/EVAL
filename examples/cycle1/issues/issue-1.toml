@@ -1,0 +1,12 @@
+# phase-issue/1: a note made on the spot when something got in the way. No analysis.
+schema = "phase-issue/1"
+phase = "plans"   # the module's token, so it can be routed when no item is named
+kind = "blocked"   # blocked, missing, wrong, unclear, slow, other
+what = "Two approvers were on leave for the week."   # one line
+by = "person:operations-role"
+made_at = "2026-12-04T11:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
+
+[item]
+library = "plans"
+id = "PLN-0004"
+sha256 = "e9103900a1d6fdc0c4c270db43f779227ad4c3dc656de7c7fc47356612e1b4af"
