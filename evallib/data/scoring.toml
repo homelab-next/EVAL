@@ -1,0 +1,101 @@
+# EVAL's reference content: the scoring words and the rules the guide prints. Versioned: a change of a word's meaning or of a
+# rule is a new version, because a ledger is scored against the meanings of the guide it was made from.
+version = "1"
+
+[[word]]
+for = "item"
+word = "done"
+means = "it was done as worded, and the evidence shows it"
+
+[[word]]
+for = "item"
+word = "done-differently"
+means = "done another way; the reason says what"
+
+[[word]]
+for = "item"
+word = "partly"
+means = "some was done; the reason says what is left"
+
+[[word]]
+for = "item"
+word = "not-done"
+means = "it was not done"
+
+[[word]]
+for = "item"
+word = "not-applicable"
+means = "it no longer applied; the reason says why; counted apart"
+
+[[word]]
+for = "item"
+word = "unknown"
+means = "nothing handed in shows either way; never left blank"
+
+[[word]]
+for = "measure"
+word = "met"
+means = "a value was recorded and reaches the target as worded"
+
+[[word]]
+for = "measure"
+word = "not-met"
+means = "a value was recorded; it does not reach the target as worded"
+
+[[word]]
+for = "measure"
+word = "no-value"
+means = "no value was recorded"
+
+[[word]]
+for = "measure"
+word = "no-target"
+means = "the measure has no target to hold a value against"
+
+[[word]]
+for = "objective"
+word = "met"
+means = "a person who read its rows judges it achieved"
+
+[[word]]
+for = "objective"
+word = "partly-met"
+means = "a person who read its rows judges it achieved in part"
+
+[[word]]
+for = "objective"
+word = "not-met"
+means = "a person who read its rows judges it not achieved"
+
+[[word]]
+for = "objective"
+word = "unknown"
+means = "the rows do not let a person say; never left blank"
+
+[[rule]]
+id = "RULE-01"
+text = "A row with no evidence is scored unknown: not left blank, not assumed done."
+
+[[rule]]
+id = "RULE-02"
+text = "not-applicable needs a one-line reason and is counted apart from done."
+
+[[rule]]
+id = "RULE-03"
+text = "done-differently and partly need one line: what differed, or what is left."
+
+[[rule]]
+id = "RULE-04"
+text = "An objective is scored by a person who lists the rows read; it is not worked out from them."
+
+[[rule]]
+id = "RULE-05"
+text = "A score changes only by a new row that names the old one (replaces); nothing is edited."
+
+[[rule]]
+id = "RULE-06"
+text = "Something done that no plan asked for is an unplanned row: a record, not a fault."
+
+[[rule]]
+id = "RULE-07"
+text = "No score is an average or a percentage; the form has no place for one."
