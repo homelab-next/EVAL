@@ -77,12 +77,8 @@ class Independent(Base):
                     done = subprocess.run([sys.executable, "-B", "-m", "hublib.lint", str(folder / name), *args, "--registry", str(REGISTRY)],
                                           capture_output=True, env=env, timeout=120, cwd=str(HUB.parent))
                     out = done.stdout.decode("utf-8")
-                    self.assertEqual(done.returncode, 0 if cycle == "cycle1" else 3, out + done.stderr.decode("utf-8"))   # 3: notes only
-                    self.assertIn("0 problems", out)
-                    if cycle == "cycle1":
-                        self.assertIn("0 notes", out)                     # the ten-item guide fits two screens
-                    else:
-                        self.assertIn("more than two screens", out)       # last time's scores take the second cycle past them
+                    self.assertEqual(done.returncode, 0, out + done.stderr.decode("utf-8"))
+                    self.assertIn("0 problems, 0 notes", out)             # both guides of the ten-item example fit two screens
 
     def test_a_second_cycle_with_the_earlier_guide_and_ledger(self):
         c = self.case()

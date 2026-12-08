@@ -44,11 +44,11 @@ class Tools(Base):
         rows = [i for i in data["items"] if i["kind"] == "row"]
         self.assertEqual(len(rows), 10)
         self.assertEqual(data["sha256"], phasedoc.data_hash(data))
-        self.assertTrue(any(r["text"].startswith("outcome done") for i in data["items"] if i["kind"] == "row" for r in i["shown"] if r["label"] == "Handed in"))
+        self.assertTrue(any(r["label"] == "Outcome" and r["text"] == "done" for i in data["items"] if i["kind"] == "row" for r in i.get("beside", [])))
         self.assertEqual(result["content"][0]["text"][:2], "# ")
         # the same call twice is the same bytes; nothing is kept
         self.assertEqual(call("eval_phase", {"documents": [plan], "records": [outcome, issue], "case": "C-1", "made_at": T1}), result)
-        self.assertEqual(len([i for i in call("eval_phase", {"documents": [plan]})["structuredContent"]["items"] if i["kind"] == "found"]), 0)
+        self.assertEqual(len([i for i in call("eval_phase", {"documents": [plan]})["structuredContent"]["items"] if i["kind"] in ("found", "before")]), 0)
 
     def test_phase_with_nothing_is_a_guide_with_a_gap_and_a_bad_document_is_an_error(self):
         data = call("eval_phase")["structuredContent"]

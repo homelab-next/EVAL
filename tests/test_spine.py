@@ -52,9 +52,9 @@ class Spine(unittest.TestCase):
 
     def test_describe_pins_the_revision_of_part_17(self):
         said = json.loads(inproc(["describe", "--json"])[1])
-        self.assertEqual(said["part17_revision"], 2)
-        self.assertEqual(phasedoc.REVISION, 2)
-        self.assertIn("revision 2", (REPO / "docs" / "contract-17.md").read_text(encoding="utf-8").split("\n")[2])
+        self.assertEqual(said["part17_revision"], 3)
+        self.assertEqual(phasedoc.REVISION, 3)
+        self.assertIn("revision 3", (REPO / "docs" / "contract-17.md").read_text(encoding="utf-8").split("\n")[2])
 
     def test_the_spine_is_present_and_used(self):
         for name in FILES:
@@ -77,7 +77,7 @@ class Spine(unittest.TestCase):
         module = registry.default().find("eval")
         self.assertEqual(module["package"], "evallib")
         self.assertEqual(module["status"], "built")
-        self.assertEqual(set(module["kinds"]), {"row", "measure-row", "objective", "word", "rule", "found", "before"})
+        self.assertEqual(set(module["kinds"]), {"row", "measure-row", "objective", "word", "rule", "before"})   # HUB still lists `before`; EVAL makes none
 
 
 if __name__ == "__main__":

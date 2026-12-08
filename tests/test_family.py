@@ -18,7 +18,7 @@ class Surface(Base):
         said = describe.build()
         self.assertEqual((said["schema"], said["contract"], said["library"]), ("library-describe/1", 1, "eval"))
         phase = said["phase"]
-        self.assertEqual(phase["item_kinds"], ["row", "measure-row", "objective", "found", "before", "word", "rule"])
+        self.assertEqual(phase["item_kinds"], ["row", "measure-row", "objective", "before", "word", "rule"])
         self.assertEqual(phase["inputs"], ["phase-document", "record", "folder"])
         self.assertEqual(phase["catalogues"], [])
         self.assertEqual(phase["siblings"], [])

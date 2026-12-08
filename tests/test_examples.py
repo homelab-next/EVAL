@@ -41,19 +41,22 @@ class Content(unittest.TestCase):
         return [i for i in data["items"] if i["kind"] == kind]
 
     def handed(self, data, row):
+        """What was handed in for a row, `Label: text`: its `beside` rows, but the one that says nothing was and last time's score."""
         item = next(i for i in data["items"] if i["id"] == row)
-        return next(r["text"] for r in item["shown"] if r["label"] == "Handed in").split(" | ")
+        return [f"{r['label']}: {r['text']}" for r in item.get("beside", []) if r["label"] not in ("Handed in", "Last time")]
+
+    def last_time(self, data, row):
+        return [r for r in next(i for i in data["items"] if i["id"] == row).get("beside", []) if r["label"] == "Last time"]
 
     def test_the_first_cycle_is_ten_items_three_measures_and_an_objective(self):
         self.assertEqual((len(self.kinds(self.one, "row")), len(self.kinds(self.one, "measure-row")), len(self.kinds(self.one, "objective"))),
                          (10, 3, 1))
         self.assertIsNone(self.one["revised_from"])
-        results = [t.split(",")[0] for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"]) if t.startswith("outcome")]
-        self.assertEqual(sorted(results), sorted(["outcome done"] * 4 + ["outcome done-differently", "outcome partly", "outcome not-done",
-                                                                            "outcome not-applicable"]))
+        results = [t.split(":")[1].strip() for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"]) if t.startswith("Outcome")]
+        self.assertEqual(sorted(results), sorted(["done"] * 4 + ["done-differently", "partly", "not-done", "not-applicable"]))
         none = next(g for g in self.one["gaps"] if g["id"] == "GAP-none")
         self.assertIn("2 rows: plans-PLN-0009, plans-PLN-0010", none["text"])
-        self.assertEqual(sum(t.startswith("issue") for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"])), 1)
+        self.assertEqual(sum(t.startswith("Issue") for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"])), 1)
         self.assertTrue(any(g["id"].startswith("GAP-issue-plans-") for g in self.one["gaps"]))
 
     def test_the_ten_item_guide_fits_two_screens_with_the_legend_not_counted(self):
@@ -62,12 +65,13 @@ class Content(unittest.TestCase):
         self.assertEqual(phasedoc.screens(text), 2)
         self.assertEqual(phasedoc.legend_lines(text), 51)                      # printed after the work, never counted
 
-    def test_the_second_cycle_runs_past_two_screens_only_by_last_times_scores(self):
+    def test_the_second_cycle_fits_two_screens_too_with_last_times_scores_beside_the_rows(self):
         text = (TWO / "EVAL_20261217T090000Z.md").read_text(encoding="utf-8")
-        before = len(self.kinds(self.two, "before"))
-        self.assertEqual(before, 14)
-        self.assertGreater(phasedoc.screen_lines(text), 80)
-        self.assertLessEqual(phasedoc.screen_lines(text) - before, 80 + 3)     # the rest: three long lines that wrap
+        self.assertFalse(self.kinds(self.two, "before"))                       # last time's score is a `beside` row, not an item
+        self.assertEqual(sum(len(self.last_time(self.two, i["id"])) for i in self.two["items"]), 14)
+        self.assertLessEqual(phasedoc.screen_lines(text), 80, phasedoc.screen_lines(text))
+        self.assertEqual(phasedoc.screens(text), 2)
+        self.assertEqual(phasedoc.legend_lines(text), 51)
 
     def test_the_filled_ledger_is_complete_and_the_blank_one_is_not(self):
         self.assertEqual(inproc(["check", ONE / "ledger-filled.toml", ONE / "EVAL_20261210T090000Z.md"])[0], 0)
@@ -78,23 +82,33 @@ class Content(unittest.TestCase):
         row = next(i for i in self.two["items"] if i["id"] == "ROW-plans-PLN-0003")
         self.assertEqual(row["text"], "Remove accounts that nobody claims, after the owner has been asked twice.")
         found = self.handed(self.two, "ROW-plans-PLN-0003")
-        self.assertEqual(len(found), 1)
-        self.assertIn("outcome done-differently, wording reworded since (written against: Remove accounts that nobody claims.)", found[0])
-        self.assertEqual(len(self.kinds(self.two, "before")), 14)
+        self.assertEqual(found[0], "Outcome: done-differently (written against: Remove accounts that nobody claims.): Disabled first, not removed.")
+        self.assertEqual([r["text"] for r in self.last_time(self.two, "ROW-plans-PLN-0003")],
+                         ["done-differently: Disabled first, not removed. (reworded since)"])
         self.assertEqual(self.two["revised_from"]["name"], "EVAL_20261210T090000Z.md")
-        self.assertEqual({c["item"]: c["cause"]["kind"] for c in self.two["changes"] if not c["item"].startswith("B-")},
-                         {"ROW-plans-PLN-0003": "upstream-item", "ROW-plans-PLN-0009": "outcome", "ROW-plans-PLN-0010": "outcome",
-                          "MEAS-s2t-M-02": "outcome"})
-        self.assertEqual({c["cause"]["kind"] for c in self.two["changes"] if c["item"].startswith("B-")}, {"ledger-row", "record"})
+        self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in self.two["changes"]],
+                         [("ROW-plans-PLN-0003", "changed", "upstream-item")])       # what was handed in changes no item
+        cited = {r["id"]: r["id"] for i in self.two["items"] for r in i.get("beside", []) if r["label"] == "Last time"}
+        self.assertEqual(cited, {i["id"]: i["id"] for i in self.two["items"] if self.last_time(self.two, i["id"])})
 
     def test_how_much_is_carried_forward_in_the_second_cycle(self):
-        old = {i["id"]: i["sha256"] for i in self.one["items"]}
-        rows = [i for i in self.two["items"] if i["kind"] in ("row", "measure-row", "objective")]
-        same = [i["id"] for i in rows if old.get(i["id"]) == i["sha256"]]
-        self.assertEqual((len(same), len(rows)), (10, 14))        # the four that changed: one reworded, three with something new
-        self.assertEqual(sum(old.get(i["id"]) == i["sha256"] for i in self.two["items"]), 31)    # of 35 items of cycle 1, plus the legend
-        self.assertEqual(len(self.two["items"]), len(self.one["items"]) + 14)               # only last time's scores are added
-
+        """`beside` is not in an item's hash: a row that gains an outcome or shows last time's score is the same item, byte for byte."""
+        old = {i["id"]: i for i in self.one["items"]}
+        new = {i["id"]: i for i in self.two["items"]}
+        self.assertEqual(sorted(old), sorted(new))                                   # no `before` items are added; none is dropped
+        changed = sorted(k for k in new if new[k]["sha256"] != old[k]["sha256"])
+        self.assertEqual(changed, ["ROW-plans-PLN-0003"])                            # the reworded item, and only it
+        for ident in sorted(set(new) - set(changed)):
+            item, kept = dict(new[ident]), dict(old[ident])
+            for each in (item, kept):
+                each.pop("beside", None)
+                each["rests_on"] = [r["id"] for r in each["rests_on"]]               # the input hash of the plan is not in the item's hash
+            self.assertEqual(item, kept)                                             # the same item, but for what is beside it
+        rows = [i for i in new.values() if i["kind"] in ("row", "measure-row", "objective")]
+        self.assertEqual(sum(old[i["id"]]["sha256"] == i["sha256"] for i in rows), 13)         # of 14: every row but the reworded one
+        self.assertEqual(sum(old[k]["sha256"] == new[k]["sha256"] for k in new), 34)           # of 35 items, the legend included
+        gained = [k for k in new if new[k].get("beside") != old[k].get("beside")]
+        self.assertEqual(len(gained), 14)                                            # all of the rows have something new beside them
     def test_each_cycle_ships_a_filled_ledger_the_check_accepts(self):
         self.assertEqual(inproc(["check", TWO / "ledger-filled.toml", TWO / "EVAL_20261217T090000Z.md"])[0], 0)
         self.assertEqual(inproc(["check", TWO / "ledger-filled.toml", TWO / "EVAL_20261217T090000Z.md", "--earlier",

@@ -12,7 +12,8 @@ from .support import HUB, HUB_THERE, REGISTRY, REPO, T1, T2, Base, Case, inproc,
 RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap", "bad-path-is-exit-2", "out-needs-made-at",
          "never-overwrites", "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact",
          "every-change-has-a-cause", "outcome-never-edits-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround",
-         "a-view-is-not-a-case-document", "checkers-agree", "no-path-machine-or-account")
+         "a-view-is-not-a-case-document", "checkers-agree", "no-path-machine-or-account", "beside-does-not-edit-an-item",
+         "supersede-lists-what-it-left-out")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
@@ -140,6 +141,18 @@ class Rules(Base):
         code, out, _ = self.phase([*self.c.inputs, path, outcome], T2, "--json")
         second = json.loads(out)
         self.assertEqual((second["items"], second["changes"]), (first["items"], []))
+
+    def test_beside_does_not_edit_an_item_and_a_guide_makes_no_supersede(self):
+        """The kit's rule `beside-does-not-edit-an-item`, in EVAL's words: an outcome handed in changes `beside` and no item, state or change.
+        `supersede-lists-what-it-left-out` is not run for EVAL: its guide never supersedes (`describe` has no `phase.supersede`)."""
+        _, path, first = self.doc(self.c.inputs)
+        self.c.outcome(9, "done", "Reported.")
+        _, _, second = self.doc([*self.c.inputs, path], T2)
+        self.assertEqual({i["id"]: (i["sha256"], i["state"]) for i in second["items"]}, {i["id"]: (i["sha256"], i["state"]) for i in first["items"]})
+        self.assertEqual(second["changes"], [])
+        self.assertNotEqual([i.get("beside") for i in second["items"]], [i.get("beside") for i in first["items"]])
+        self.assertNotIn("supersede", json.loads(inproc(["describe", "--json"])[1])["phase"])
+        self.assertNotIn("supersedes", second)
 
     def test_describe_says_17_7(self):
         said = json.loads(inproc(["describe", "--json"])[1])

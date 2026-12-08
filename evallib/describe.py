@@ -43,17 +43,15 @@ TOOLS = (("describe", "describe"), ("phase", "phase"), ("check_ledger", "check")
 
 SAME = {
     "row": "the same while it concerns the same item of the same library: the ID is the library and the item's ID; the hash moves "
-           "when the plan's wording of the item moves or when something new is handed in for it (its `shown`), and the change names "
-           "the cause: the plan's item, an outcome or an issue",
+           "only when the plan's wording of the item moves (what was handed in for it, and last time's score, are its `beside` rows, "
+           "outside the hash); the change names the plan's item",
     "measure-row": "the same while it concerns the same measure ID of a Strat2Task-style document or of a measure an item carries; "
-                   "carries that measure",
+                   "carries that measure; a value recorded for it is a `beside` row",
     "objective": "the same while it concerns the same objective ID of a Strat2Task-style document",
     "word": "the same word for the same kind of row; reference content, versioned; a legend item",
     "rule": "the same rule number; reference content, versioned; a legend item",
-    "found": "no longer made: one line of what was handed in used to be an item of its own; now `Handed in` of the row. Kept as it "
-             "was only where an earlier guide that holds one is handed in",
-    "before": "last time's score for a row, carried from an earlier filled ledger: one per row, apart from the row so that a score "
-              "never moves the row's hash; rests on the ledger's row",
+    "before": "no longer made (HUB's registry still lists the kind): last time's score is a `Last time` row of `beside` on its row, "
+              "outside the row's hash",
 }
 
 

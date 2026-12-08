@@ -130,19 +130,19 @@ def main(argv):
     spec = [
         (1, "done", "", ["checklist:weekly-list-1"], []),
         (2, "done", "", ["checklist:weekly-list-2"], [("M-01", 4, "systems", "counted at the weekly check")]),
-        (3, "done-differently", "Accounts were disabled for 30 days first instead of being removed.", ["ticket:acct-cleanup"], []),
-        (4, "partly", "Three of the five approvers are in place.", ["ticket:approver-list"], []),
-        (5, "not-done", "The shared accounts were left as they were.", [], []),
+        (3, "done-differently", "Disabled first, not removed.", ["ticket:acct-cleanup"], []),
+        (4, "partly", "Three of five are in place.", ["ticket:approver-list"], []),
+        (5, "not-done", "Left as they were.", [], []),
         (6, "done", "", ["calendar:weekly-check"], []),
         (7, "done", "", ["log:weekly-run-1", "log:weekly-run-2"], []),
-        (8, "not-applicable", "The owners were briefed by the programme lead already.", [], []),
+        (8, "not-applicable", "Lead did it.", [], []),
     ]
     for n, result, what, evidence, values in spec:
         outcome(one / "outcomes", f"outcome-{n}.toml", plan_arg, f"PLN-{n:04d}", result, what, "person:operations-role",
                 f"2026-12-0{min(n, 8)}T10:00:00Z", evidence, values)
-    issue(one / "issues", "issue-1.toml", plan_arg, "PLN-0004", "blocked", "Two approvers were on leave for the week.",
+    issue(one / "issues", "issue-1.toml", plan_arg, "PLN-0004", "blocked", "Two approvers were away.",
           "2026-12-04T11:00:00Z")
-    issue(one / "issues", "issue-2.toml", None, None, "unclear", "The weekly counts have no agreed unit.", "2026-12-06T11:00:00Z")
+    issue(one / "issues", "issue-2.toml", None, None, "unclear", "The counts have no agreed unit.", "2026-12-06T11:00:00Z")
     # the guide and the blank ledger (made by the library)
     must("phase", plan1, one / "tasking-1.json", one / "outcomes", one / "issues", "--case", "C-EXAMPLE", "--made-at", T_GUIDE1,
          "--out", one)
@@ -155,12 +155,12 @@ def main(argv):
     rows = [f"ROW-plans-PLN-{n:04d}" for n in range(1, 11)]
     led = score(led, rows[0], "done", evidence=["checklist:weekly-list-1"])
     led = score(led, rows[1], "done", evidence=["checklist:weekly-list-2"])
-    led = score(led, rows[2], "done-differently", "Disabled for 30 days first, not removed.", ["ticket:acct-cleanup"])
-    led = score(led, rows[3], "partly", "Three of five approvers are in place.", ["ticket:approver-list"])
+    led = score(led, rows[2], "done-differently", "Disabled first, not removed.", ["ticket:acct-cleanup"])
+    led = score(led, rows[3], "partly", "Three of five are in place.", ["ticket:approver-list"])
     led = score(led, rows[4], "not-done")
     led = score(led, rows[5], "done", evidence=["calendar:weekly-check"])
     led = score(led, rows[6], "done", evidence=["log:weekly-run-1", "log:weekly-run-2"])
-    led = score(led, rows[7], "not-applicable", "The programme lead briefed the owners already.")
+    led = score(led, rows[7], "not-applicable", "Lead did it.")
     led = score(led, rows[8], "unknown")
     led = score(led, rows[9], "unknown")
     led = score(led, "MEAS-s2t-M-01", "not-met")
@@ -197,7 +197,7 @@ def main(argv):
         (two / "issues" / source.name).write_bytes(source.read_bytes())
     outcome(two / "outcomes", "outcome-9.toml", str(plan2), "PLN-0009", "done", "", "person:operations-role", "2026-12-16T10:00:00Z",
             ["report:week-3"])
-    outcome(two / "outcomes", "outcome-10.toml", str(plan2), "PLN-0010", "not-done", "The paper list is still in use.",
+    outcome(two / "outcomes", "outcome-10.toml", str(plan2), "PLN-0010", "not-done", "The paper list is in use.",
             "person:operations-role", "2026-12-16T11:00:00Z", [],
             [("M-02", '"six days"', "", "read from the access log")])
     (two / "ledger-cycle1.toml").write_bytes(filled1.read_bytes())
@@ -211,12 +211,12 @@ def main(argv):
     led2 = blank2.replace('by = "person:"', f'by = "{SCORER}"')
     led2 = score(led2, rows[0], "done", evidence=["checklist:weekly-list-1"])
     led2 = score(led2, rows[1], "done", evidence=["checklist:weekly-list-2"])
-    led2 = score(led2, rows[2], "done-differently", "Disabled for 30 days first; the owner was asked twice.", ["ticket:acct-cleanup"])
-    led2 = score(led2, rows[3], "partly", "Three of five approvers are in place.", ["ticket:approver-list"])
+    led2 = score(led2, rows[2], "done-differently", "Disabled first; owner asked twice.", ["ticket:acct-cleanup"])
+    led2 = score(led2, rows[3], "partly", "Three of five are in place.", ["ticket:approver-list"])
     led2 = score(led2, rows[4], "not-done")
     led2 = score(led2, rows[5], "done", evidence=["calendar:weekly-check"])
     led2 = score(led2, rows[6], "done", evidence=["log:weekly-run-1", "log:weekly-run-2"])
-    led2 = score(led2, rows[7], "not-applicable", "The programme lead briefed the owners already.")
+    led2 = score(led2, rows[7], "not-applicable", "Lead did it.")
     led2 = score(led2, rows[8], "done", evidence=["report:week-3"])
     led2 = score(led2, rows[9], "not-done")
     led2 = score(led2, "MEAS-s2t-M-01", "not-met")

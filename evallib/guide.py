@@ -1,15 +1,16 @@
-"""`eval phase`: the scoring guide, as a `phase-document/1` (contract 17.3, revision 2).
+"""`eval phase`: the scoring guide, as a `phase-document/1` (contract 17.3, revision 3).
 
 EVAL is handed phase documents (the plan: what was to be done) and what was written down about what was done (outcomes, issues,
 a Strat2Task-style document with its measures, an earlier guide and an earlier filled ledger). It lays out one row per planned
-item, one per measure and one per objective, puts what was handed in BESIDE each row (`shown`), says what success would look like
-only where a measure has a target, and leaves every score blank. It never scores, judges or explains.
+item, one per measure and one per objective, puts what was handed in BESIDE each row (`beside`, which is not in the row's hash),
+says what success would look like only where a measure has a target, and leaves every score blank. It never scores, judges or explains.
 
 How the rows, and what is beside them, are kept as items (the points of docs/notes.md):
-  row / measure-row / objective   one per planned thing; `shown` holds For, Handed in and (a measure with a target) Success; its hash
-                                  moves when the plan's wording moves or when something new is handed in for it, and says why
-  before                          last time's score for a row, as carried text from an earlier filled ledger, apart from its row so
-                                  that a score never moves the row's hash
+  row / measure-row / objective   one per planned thing; `shown` holds For and, for a measure with a target, Success. Its hash moves
+                                  only when the plan's wording (or the measure) moves, never when something is handed in for it
+  beside (a row of the item)      what was handed in: Outcome, Evidence, Issue (carried text, the input's hash, the record's `id`) and
+                                  Last time (an earlier ledger's score, cited `<row>#<key>`); where nothing was handed in, one row
+                                  `Handed in: nothing was handed in for this row`, which goes when something arrives
   word / rule                     the legend (`legend: true`), printed after the work
 """
 
@@ -28,12 +29,12 @@ S2T_TASKING, S2T_OUTCOME = "s2t-tasking/2", "s2t-outcome/1"
 TARGET = re.compile(r"(?:(at least|at most|exactly)\s+)?([0-9]{1,15})")
 OPS = {"at least": "at-least", "at most": "at-most", "exactly": "equals"}
 OP_WORDS = {"at-least": "at least", "at-most": "at most", "equals": "exactly"}
-KIND_ORDER = ("row", "measure-row", "objective", "before", "word", "rule", "found")
+KIND_ORDER = ("row", "measure-row", "objective", "word", "rule")
 NOTHING = "nothing was handed in for this row"
 NO_VALUE = "no value was recorded"
-SEP = " | "
-HANDED = "handed in: "
-LIMIT = 380
+HANDED = "Handed in"
+RANK = {"Handed in": 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2}      # the order of the rows beside an item (an Evidence row follows its Outcome)
+NO_KIND = "measure {} does not say whether it measures performance or effectiveness"
 
 
 # ---------------------------------------------------------------- small helpers
@@ -112,7 +113,7 @@ def _evidence_text(evidence):
     locators = [e for e in evidence if isinstance(e, str) and not phasedoc.HEX.fullmatch(e)]
     hashes = len(evidence) - len(locators)
     parts = locators + ([f"{hashes} hash" + ("es" if hashes != 1 else "")] if hashes else [])
-    return "evidence " + ", ".join(parts) if parts else "no evidence named"
+    return ", ".join(parts) if parts else "none named"
 
 
 # ---------------------------------------------------------------- reading the Strat2Task-style document
@@ -120,7 +121,7 @@ def _evidence_text(evidence):
 def tasking_measures(record):
     """The measures a Strat2Task-style document holds, as contract-17 `measure` rows: [{id, kind, indicator, target,
     target_in_words}], from `measures` (a list, or a table of lists such as mop and moe: the table's key is the kind). A measure
-    whose ID is not a plain token is left out. A kind that is neither mop nor moe is read as mop."""
+    whose ID is not a plain token is left out. A kind that is neither mop nor moe is `None`, never read as `mop` (17.3, C6)."""
     held = record.get("measures")
     lists = [(None, held)] if isinstance(held, list) else [(k, held[k]) for k in sorted(held) if isinstance(held[k], list)] \
         if isinstance(held, dict) else []
@@ -130,7 +131,7 @@ def tasking_measures(record):
             if isinstance(row, dict) and isinstance(row.get("id"), str) and PLAIN_TOKEN.fullmatch(row["id"]):
                 said = row.get("indicator") if isinstance(row.get("indicator"), str) and row["indicator"].strip() else row.get("question")
                 raw = row.get("target") if isinstance(row.get("target"), (str, int)) else None
-                kind = next((k for k in (key, row.get("kind")) if k in phasedoc.MEASURE_KINDS), "mop")
+                kind = next((k for k in (key, row.get("kind")) if k in phasedoc.MEASURE_KINDS), None)
                 target, words = measure_target(raw)
                 found.append({"id": row["id"], "kind": kind, "target": target, "target_in_words": words,
                               "indicator": " ".join(said.split()) if isinstance(said, str) and said.strip() else row["id"]})
@@ -148,19 +149,6 @@ def tasking_objectives(record):
     return found
 
 
-def _handed_of(item):
-    """(keys, texts) of what an earlier guide's row had handed in: the keys in its `detail`, the texts in its `Handed in`."""
-    detail = (item or {}).get("detail") or ""
-    shown = {r.get("label"): r.get("text") for r in (item or {}).get("shown") or [] if isinstance(r, dict)}
-    text = shown.get("Handed in")
-    if not (detail.startswith(HANDED) and isinstance(text, str)):
-        return [], []
-    keys, texts = detail[len(HANDED):].split(","), text.split(SEP)
-    if len(texts) == len(keys) + 1 and texts[-1].startswith("and "):
-        texts = texts[:-1]
-    return (keys, texts) if len(keys) == len(texts) else ([], [])
-
-
 # ---------------------------------------------------------------- the build
 
 class Build:
@@ -175,7 +163,9 @@ class Build:
         self.older = {}           # library -> [(input, data)] older documents of that library
         self.libs = {}            # library -> input of the newest document
         self.rows = {}            # guide row id -> what it is made from (see make_rows, make_measures)
-        self.facts = {}           # guide row id -> {fact key: {"text", "cause", "rest"}}
+        self.beside = {}          # guide row id -> [(rank, input hash, order, beside row)]: what was handed in for it
+        self.superseded = {}      # library -> (the superseded document's input, its data, the plan's data)
+        self.ledger_read = False  # a ledger with a score was read: last time's score comes from it alone
         self.measures = {}        # a measure's own ID -> the guide row id of its measure-row
         self.assumed = set()
         self.old_items = {}
@@ -204,6 +194,10 @@ class Build:
             for item in found[0][1].get("items", []):
                 if isinstance(item, dict) and isinstance(item.get("id"), str) and PLAIN_TOKEN.fullmatch(item["id"]):
                     self.plan[(lib, item["id"])] = (item, found[0][0], found[0][1])
+            sup = found[0][1].get("supersedes")
+            old = next((p for p in found[1:] if isinstance(sup, dict) and p[0].sha256 == sup.get("sha256")), None)
+            if old:                      # the newest plan replaces an older one, which is handed in: outcomes may be written against it
+                self.superseded[lib] = (old[0], old[1], found[0][1])
 
     def written_against(self, lib, sha):
         for _, data in self.older.get(lib, []):
@@ -233,11 +227,12 @@ class Build:
                                  {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name})
 
     def add_measure(self, lib, measure, rest, cause):
-        rid = measure_id(lib, measure["id"])
-        if rid in self.rows or measure["id"] in self.measures:
+        rid = self.measures.get(measure["id"]) or measure_id(lib, measure["id"])
+        if rid in self.rows:         # the same measure from another document: a source of its own, a cause of a later change
+            self.rows[rid]["sources"].append((cause, measure))
             return
         self.rows[rid] = {"kind": "measure-row", "lib": lib, "iid": measure["id"], "text": measure["indicator"], "measure": measure,
-                          "rest": rest, "cause": cause}
+                          "rest": rest, "cause": cause, "sources": [(cause, measure)]}
         self.measures[measure["id"]] = rid
 
     # ---- the Strat2Task-style documents
@@ -259,9 +254,35 @@ class Build:
                 if rid not in self.rows:
                     self.rows[rid] = {"kind": "objective", "lib": lib, "iid": o["id"], "text": o["text"], "rest": rest, "cause": cause}
 
-    # ---- what was handed in
-    def lay(self, rid, key, text, cause, rest=None):
-        self.facts.setdefault(rid, {})[key] = {"text": text, "cause": cause, "rest": rest}
+    # ---- what was handed in: it goes BESIDE its row (`beside`, not in the row's hash)
+    def lay(self, rid, label, text, inp, ident=None, order=0):
+        row = {"label": label, "text": text, "input": inp.sha256}
+        if isinstance(ident, str) and ident:
+            row["id"] = ident
+        self.beside.setdefault(rid, []).append((RANK[label], inp.sha256, order, row))
+
+    def targets(self, lib, iid, sha):
+        """(the guide rows a record written against a plan item belongs beside, whether the item's wording is the same as when it was
+        written against, that earlier wording where it is not, the `not_carried` row of the new plan where the item was left out). A record written against an item of the plan that the
+        newest plan supersedes goes beside each new item that rests on it (17.3, C8)."""
+        sup = self.superseded.get(lib)
+        if sup:
+            old_input, old, new = sup
+            was = next((i for i in old.get("items", []) if i.get("id") == iid and i.get("sha256") == sha), None)
+            if was is not None:
+                rows = sorted(row_id(lib, i["id"]) for i in new.get("items", []) if isinstance(i.get("id"), str)
+                              and {"input": old_input.sha256, "id": iid} in i.get("rests_on", []))
+                rows = [r for r in rows if r in self.rows]
+                if rows:
+                    same = all(self.rows[r]["text"] == was.get("text") for r in rows)
+                    return rows, same, None if same else was.get("text"), None
+                return [], False, None, next((r for r in new.get("not_carried", []) if r.get("item") == iid), {})
+        held = self.plan.get((lib, iid))
+        rid = row_id(lib, iid)
+        if held is None or rid not in self.rows:
+            return [], False, None, None
+        same = held[0].get("sha256") == sha
+        return [rid], same, None if same else self.written_against(lib, sha), None
 
     def read_outcomes(self):
         for inp, rec in sorted(self.loaded.records(records.OUTCOME), key=lambda p: p[0].sha256):
@@ -270,29 +291,31 @@ class Build:
                                     "why": "the outcome is not whole: `eval record check` says what is wrong with it"})
                 continue
             lib, iid, sha = rec["item"]["library"], rec["item"]["id"], rec["item"]["sha256"]
-            held = self.plan.get((lib, iid))
-            rid = row_id(lib, iid)
-            if held is None or rid not in self.rows:
+            rows, same, was, left = self.targets(lib, iid, sha)
+            if left is not None:
+                by = f", by {left['by']}" if left.get("by") else ""
+                self.gaps.append({"id": _plain_id("GAP-notcarried-", _h12("n", inp.sha256)),
+                                  "text": "an outcome names an item the superseded plan held and the new plan does not carry: "
+                                          f"{lib} item {iid} ({left.get('why', 'no reason was given')}{by})",
+                                  "closes": "a person says whether the outcome still counts, and for which item", "for": "person",
+                                  "carried": True})
+                continue
+            if not rows:
                 self.gaps.append({"id": _plain_id("GAP-orphan-", _h12("o", inp.sha256)),
                                   "text": f"An outcome names {lib} item {iid}, which no document handed in holds.",
                                   "closes": f"hand in the {lib} document that holds {iid}, or add it to the ledger as an unplanned row",
                                   "for": "person", "carried": True})
                 continue
-            same = held[0].get("sha256") == sha
-            said = f"outcome {rec['result']}, wording {'same' if same else 'reworded since'}"
-            if not same:
-                was = self.written_against(lib, sha)
-                if was:
-                    said += f" (written against: {was})"
+            said = rec["result"] + ("" if same else f" (written against: {was})" if was else ", reworded since")
             if rec.get("what"):
                 said += f": {rec['what']}"
-            said += f"; {_evidence_text(rec.get('evidence', []))}"
-            cause = {"kind": "outcome", "input": inp.sha256, "name": inp.name}
-            self.lay(rid, "a" + _h8("outcome", inp.sha256, rid), said, cause)
+            for rid in rows:
+                self.lay(rid, "Outcome", said, inp, rec.get("id"), 0)
+                self.lay(rid, "Evidence", _evidence_text(rec.get("evidence", [])), inp, rec.get("id"), 1)
             for number, value in enumerate(rec.get("values", [])):
-                self.lay_value(value.get("measure"), value.get("value"), value.get("unit"), inp, number, cause)
+                self.lay_value(value.get("measure"), value.get("value"), value.get("unit"), inp, number, rec.get("id"))
 
-    def lay_value(self, measure, value, unit, inp, number, cause, rest=None):
+    def lay_value(self, measure, value, unit, inp, number, ident):
         rid = self.measures.get(measure)
         if rid is None:
             self.gaps.append({"id": _plain_id("GAP-nomeasure-", _h12("m", inp.sha256, str(measure), str(number))),
@@ -300,19 +323,15 @@ class Build:
                               "closes": "hand in the document that holds the measure", "for": "person", "carried": True})
             return
         self.assumed.add("value")
-        self.lay(rid, "v" + _h8("value", inp.sha256, str(measure), str(number)),
-                 f"recorded {value}" + (f" {unit}" if unit else ""), cause, rest)
+        self.lay(rid, "Outcome", f"recorded {value}" + (f" {unit}" if unit else ""), inp, ident, 2 + number)
 
     def read_strat_outcomes(self):
         for inp, rec in sorted(self.loaded.records(S2T_OUTCOME), key=lambda p: p[0].sha256):
             own = rec.get("id")
             plain = isinstance(own, str) and PLAIN_TOKEN.fullmatch(own)
-            cause = {"kind": "record", "input": inp.sha256, "name": inp.name, **({"id": own} if plain else {})} \
-                if plain or "id" not in rec else None
-            rest = {"input": inp.sha256, "id": own} if plain else None
             for number, row in enumerate(rec.get("measures", []) if isinstance(rec.get("measures"), list) else []):
                 if isinstance(row, dict) and isinstance(row.get("id"), str) and isinstance(row.get("value"), (str, int)):
-                    self.lay_value(row["id"], row["value"], None, inp, number, cause, rest)
+                    self.lay_value(row["id"], row["value"], None, inp, number, own if plain else None)
 
     def read_issues(self):
         for inp, rec in sorted(self.loaded.records(records.ISSUE), key=lambda p: p[0].sha256):
@@ -320,14 +339,13 @@ class Build:
                 self.unused.append({"name": inp.name, "fault": True,
                                     "why": "the issue is not whole: `eval record check` says what is wrong with it"})
                 continue
-            said = f"issue {rec['kind']}: {rec['what']}"
             item = rec.get("item") or {}
-            rid = row_id(item.get("library"), item.get("id")) if item else None
-            if rid and rid in self.rows:
-                self.lay(rid, "b" + _h8("issue", inp.sha256), said, {"kind": "issue", "input": inp.sha256, "name": inp.name},
-                         {"input": inp.sha256, "id": inputs.lesson_id(inp.sha256)})
+            rows = self.targets(item["library"], item["id"], item.get("sha256"))[0] if item else []
+            if rows:
+                for rid in rows:
+                    self.lay(rid, "Issue", f"{rec['kind']}: {rec['what']}", inp, rec.get("id"))
                 continue
-            if rid:
+            if item:
                 self.gaps.append({"id": _plain_id("GAP-orphanissue-", _h12("i", inp.sha256)),
                                   "text": f"An issue names {item.get('library')} item {item.get('id')}, which no document handed in holds.",
                                   "closes": "hand in the document that holds it", "for": "person", "carried": True})
@@ -336,7 +354,8 @@ class Build:
                               "closes": "read it", "for": "person"})
 
     def read_ledger(self):
-        """Last time's score for each row, from the newest earlier filled ledger: one carried `before` item under its row."""
+        """Last time's score for each row, from the newest earlier filled ledger: a `Last time` row beside its row. A row of the
+        ledger is cited `<row>#<key>` where it has a key (a correction), else `<row>`; an objective is cited the same way (C2)."""
         found = []
         for inp, rec in self.loaded.records(LEDGER):
             scored = [r for r in (rec.get("row") or []) + (rec.get("objective") or []) if isinstance(r, dict)
@@ -351,6 +370,7 @@ class Build:
                                 "role": "earlier"})
         if not found:
             return
+        self.ledger_read = True
         inp, rec = found[0]
         replaced = {r.get("replaces") for r in rec.get("row", []) if isinstance(r, dict) and r.get("replaces")}
         for table in ("row", "objective"):
@@ -359,19 +379,12 @@ class Build:
                     continue
                 if (r.get("key") or r["row"]) in replaced or r["row"] not in self.rows or not str(r.get("score", "")).strip():
                     continue
-                said = f"last time: {r['score']}"
-                if r.get("reason"):
-                    said += f": {r['reason']}"
+                said = str(r["score"]) + (f": {r['reason']}" if r.get("reason") else "")
                 was = next((i for i in self.old_items.values() if i["id"] == r["row"] and i.get("sha256") == r.get("item_sha256")), None)
                 if was and was.get("text") != self.rows[r["row"]]["text"]:
-                    said += " (the plan's wording was different then)"
-                ident = "B-" + _h8("before", r["row"])
-                row_in_ledger = table == "row"        # an objective is not in a ledger's list `row`: a cause by the record alone
-                self.items[ident] = phasedoc.new_item(
-                    ident, "before", said, rests_on=[{"input": inp.sha256, "id": r["row"]}] if row_in_ledger else [],
-                    group=r["row"], carried=True)
-                self.cause[ident] = {"kind": "ledger-row", "input": inp.sha256, "id": r["row"], "name": inp.name} if row_in_ledger \
-                    else {"kind": "record", "input": inp.sha256, "name": inp.name}
+                    said += " (reworded since)"
+                key = r.get("key")
+                self.lay(r["row"], "Last time", said, inp, f"{r['row']}#{key}" if isinstance(key, str) and key else r["row"])
 
     def other_records(self):
         for schema in (records.PROPOSAL, records.DECISION):
@@ -399,37 +412,30 @@ class Build:
                                     "fault": False})
 
     # ---- putting it together
-    def handed_in(self, rid):
-        """(the segments, the keys) of what is handed in for a row: what is handed in now, and what an earlier guide held that was
-        not handed in again (not handed in is not taken back). A fact keeps its key, so a new text for it is a changed row."""
-        held = {k: f["text"] for k, f in self.facts.get(rid, {}).items()}
-        for key, text in zip(*_handed_of(self.old_items.get(rid))):
-            held.setdefault(key, text)
-        return [held[k] for k in sorted(held)], sorted(held)
+    def beside_of(self, rid, info):
+        """The `beside` rows of a guide row, in a fixed order: what was handed in now; what an earlier guide held beside the row
+        whose record is not handed in again (not handed in is not taken back); where nothing was handed in about the work, one row
+        saying so, which goes when something arrives. None of it is in the row's hash."""
+        held = self.loaded.hashes()
+        rows = list(self.beside.get(rid, []))
+        for number, old in enumerate((self.old_items.get(rid) or {}).get("beside") or []):
+            if old.get("label") == HANDED or old.get("input") in held or (old.get("label") == "Last time" and self.ledger_read):
+                continue
+            rows.append((RANK.get(old.get("label"), 3), old.get("input", ""), 100 + number, dict(old)))
+        if info["kind"] != "objective" and not any(r["label"] in ("Outcome", "Evidence", "Issue") for _, _, _, r in rows):
+            rows.append((RANK[HANDED], "", 0, {"label": HANDED, "input": info["rest"]["input"],
+                                               "text": NO_VALUE if info["kind"] == "measure-row" else NOTHING}))
+        return [r for _, _, _, r in sorted(rows, key=lambda t: (t[0], t[1], t[2]))]
 
-    def shown_of(self, rid, info):
-        """The `shown` rows of a guide row: For, Handed in, and Success only where a measure has a target."""
+    def shown_of(self, info):
+        """The `shown` rows of a guide row: For, and Success only where a measure has a target. What was handed in is `beside`."""
         shown = [{"label": "For", "text": info["lib"]}]
         if info.get("retired"):
             shown.append({"label": "Plan", "text": "this item is retired in the plan; it is kept to be scored"})
-        if info["kind"] == "objective":
-            return shown, None
-        segments, keys = self.handed_in(rid)
-        nothing = NO_VALUE if info["kind"] == "measure-row" else NOTHING
-        detail = None
-        if segments:
-            keep = len(segments)
-            while keep > 1 and len(SEP.join(segments[:keep])) > LIMIT:
-                keep -= 1
-            text = SEP.join(segments[:keep]) + (f"{SEP}and {len(segments) - keep} more" if keep < len(segments) else "")
-            detail = HANDED + ",".join(keys[:keep])
-        else:
-            text = nothing
-        shown.append({"label": "Handed in", "text": text})
         said = success_text(info["measure"]) if info["kind"] == "measure-row" else None
         if said:
             shown.append({"label": "Success", "text": said})
-        return shown, detail
+        return shown
 
     def finish(self):
         # the legend: after the work
@@ -440,21 +446,17 @@ class Build:
         for ident, text in scoring.RULES:
             self.items[ident] = phasedoc.new_item(ident, "rule", text, group="rules", legend=True)
         for rid, info in sorted(self.rows.items()):
-            shown, detail = self.shown_of(rid, info)
-            rests = [info["rest"]]
-            rests += sorted((f["rest"] for f in self.facts.get(rid, {}).values() if f["rest"]), key=lambda r: (r["input"], r["id"]))
-            # what an earlier guide's row rested on that is not handed in again stays (not handed in is not taken back)
-            rests += [r for r in (self.old_items.get(rid) or {}).get("rests_on", []) if r not in rests and r["id"] != info["rest"]["id"]]
             group = {"row": f"From {info['lib']}", "measure-row": f"{info['lib']} measures",
                      "objective": f"{info['lib']} objectives"}[info["kind"]]
-            self.items[rid] = phasedoc.new_item(rid, info["kind"], info["text"], rests_on=rests, group=group, carried=True, shown=shown,
-                                                detail=detail, measure=info.get("measure"))
+            self.items[rid] = phasedoc.new_item(rid, info["kind"], info["text"], rests_on=[info["rest"]], group=group, carried=True,
+                                                shown=self.shown_of(info), beside=self.beside_of(rid, info),
+                                                measure=info.get("measure"))
             self.cause[rid] = info["cause"]
         # not handed in again is not taken back: an earlier item that nothing made this time is kept as it was
         kept_rows = 0
         for ident, old in sorted(self.old_items.items()):
             if ident not in self.items:
-                self.items[ident] = old
+                self.items[ident] = old if old["kind"] in KIND_ORDER else {**old, "state": "retired"}   # an item no longer made is retired
                 if old["kind"] in ("row", "measure-row", "objective") and old["state"] == "current":
                     kept_rows += 1
         if kept_rows:
@@ -466,16 +468,19 @@ class Build:
                 self.items[ident] = {**item, "state": "retired"}
         self.fill_gaps()
 
-    def change_cause(self, rid, old, new):
-        """Why a guide row changed: the plan's wording or the measure it came from, else what was newly handed in for it."""
+    def change_causes(self, rid, old, new):
+        """Why a guide row changed, as a list (the first is the `cause`, the rest are `also`): the plan's wording, or each document
+        whose measure moved. What was handed in is beside the row and never changes it."""
         info = self.rows.get(rid)
         if info is None:
-            return self.cause.get(rid)
-        if old.get("text") != new.get("text") or old.get("measure") != new.get("measure"):
-            return info["cause"]
-        before = dict(zip(*_handed_of(old)))
-        fresh = [f for k, f in sorted(self.facts.get(rid, {}).items()) if f["cause"] and before.get(k) != f["text"]]
-        return fresh[0]["cause"] if fresh else info["cause"]
+            return [self.cause.get(rid)]
+        found = []
+        if old.get("text") != new.get("text"):
+            found.append(info["cause"])
+        if old.get("measure") != new.get("measure"):
+            found += [c for c, m in info["sources"] if m != old.get("measure")]
+        found = found or [info["cause"]]
+        return [c for n, c in enumerate(found) if c not in found[:n]]
 
     def fill_gaps(self):
         items = self.items
@@ -484,10 +489,14 @@ class Build:
         bare, bare_targets = [], []
         for item in sorted(items.values(), key=lambda i: i["id"]):
             if item["kind"] == "row" and live(item):
-                if not any(r.get("label") == "Handed in" and r.get("text") != NOTHING for r in item.get("shown") or []):
+                if not any(r.get("label") != HANDED for r in item.get("beside") or [] if r.get("label") != "Last time"):
                     bare.append(item["id"][4:])
             elif item["kind"] == "measure-row" and live(item):
                 m = item.get("measure") or {}
+                if m and m.get("kind") is None:
+                    self.gaps.append({"id": _plain_id("GAP-kind-", m["id"]), "text": NO_KIND.format(m["id"]),
+                                      "closes": "a document says whether the measure is of performance or of effectiveness",
+                                      "for": "person"})
                 if m and m.get("target") is None:
                     bare_targets.append(f"{item['id'][5:]} ({'in words: read it beside the value' if m.get('target_in_words') else 'none'})")
         if bare_targets:
@@ -503,7 +512,7 @@ class Build:
                 size += len(name) + 2
             more = f" and {len(bare) - len(shown)} more" if len(shown) < len(bare) else ""
             self.gaps.append({"id": "GAP-none", "text": f"Nothing handed in for {len(bare)} row" + ("s" if len(bare) != 1 else "")
-                              + f": {', '.join(shown)}{more}.", "closes": "hand in an outcome or issue", "for": "person"})
+                              + f": {', '.join(shown)}{more}.", "closes": "hand in an outcome", "for": "person"})
         if scoreable:
             self.gaps.append({"id": "GAP-score", "text": "Score the ledger: no row has a score.",
                               "closes": "`eval ledger new`, then fill it",
@@ -523,10 +532,10 @@ class Build:
 
     def assume(self):
         said = {
-            "newest": ("Only the newest document of a library is the plan; an older one only shows older wording.",
+            "newest": ("Only the newest document of a library is the plan.",
                        "which document is the plan"),
             "proposed": ("A planned item that is only proposed has no row: nothing was decided to be done.", "the rows"),
-            "value": ("A recorded value is laid beside the measure it names; the two are never compared.", "what a value is held against"),
+            "value": ("A recorded value is laid beside its measure, never compared.", "what a value is held against"),
         }
         return [{"id": f"A-{key}", "text": said[key][0], "stands_for": said[key][1]} for key in sorted(self.assumed)]
 
@@ -536,12 +545,12 @@ class Build:
         objectives = [i for i in self.items.values() if i["kind"] == "objective" and i["state"] == "current"]
         if not rows and not measures and not objectives:
             return "Nothing to score yet: hand in the phase documents that were acted on, then the outcomes and issues; nobody has scored."
-        empty = [i for i in rows if not any(r.get("label") == "Handed in" and r.get("text") != NOTHING for r in i.get("shown") or [])]
+        empty = [i for i in rows if not any(r.get("label") in ("Outcome", "Issue") for r in i.get("beside") or [])]
         parts = f"{len(rows)} rows" + (f", {len(measures)} measures" if measures else "") \
             + (f", {len(objectives)} objective" + ("s" if len(objectives) != 1 else "") if objectives else "")
         if rows and len(empty) == len(rows):
             return f"Nothing was handed in for any of the {len(rows)} rows: a person or an agent must score the blank ledger."
-        return (f"Scoring guide, {parts}: a person or an agent scores the blank ledger; {len(empty)} rows have nothing handed in."
+        return (f"Scoring guide, {parts}: EVAL scores nothing; {len(empty)} rows have nothing handed in."
                 if empty else f"Scoring guide, {parts}: a person or an agent scores the blank ledger; EVAL scores nothing.")
 
 
@@ -588,9 +597,9 @@ def build_loaded(loaded, case=None, made_at=None):
         now = {i["id"]: i for i in new["items"]}
         rows = []
         for row in phasedoc.diff(old, new):
-            cause = b.change_cause(row["item"], b.old_items.get(row["item"], {}), now.get(row["item"], {})) \
-                if row["change"] == "changed" else b.cause.get(row["item"])
-            rows.append({**row, "cause": cause})
+            causes = b.change_causes(row["item"], b.old_items.get(row["item"], {}), now.get(row["item"], {})) \
+                if row["change"] == "changed" else [b.cause.get(row["item"])]
+            rows.append({**row, "cause": causes[0], **({"also": causes[1:]} if len(causes) > 1 else {})})
         data["changes"] = [r for r in rows if r["cause"]]
         new, _ = phasedoc.prepare(data)
     return new

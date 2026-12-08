@@ -19,11 +19,14 @@ def shown(item):
     return {r["label"]: r["text"] for r in item.get("shown", [])}
 
 
-def beside(data, row):
-    """What was handed in for a row: the parts of its `Handed in` text, none where it says nothing was."""
-    item = next(i for i in data["items"] if i["id"] == row)
-    text = shown(item)["Handed in"]
-    return [] if text in (NOTHING, "no value was recorded") else text.split(" | ")
+def beside_rows(data, row):
+    """The `beside` rows of a row: {label, text, input, id?}."""
+    return next(i for i in data["items"] if i["id"] == row).get("beside", [])
+
+
+def beside(data, row, label=None):
+    """What was handed in for a row, as `Label: text`; none where the row says nothing was."""
+    return [f"{r['label']}: {r['text']}" for r in beside_rows(data, row) if r["label"] != "Handed in" and label in (None, r["label"])]
 
 
 def tasking(test, **over):
@@ -46,36 +49,47 @@ class Rows(Base):
             self.assertEqual((row["text"], row["state"], row.get("carried")), (text, "current", True))
             self.assertEqual(row["rests_on"][0], {"input": self.c.plan_data["sha256"], "id": f"PLN-{n:04d}"})
             self.assertEqual(shown(row)["For"], "plans")
+            self.assertNotIn("Handed in", shown(row))             # what was handed in is beside the row, not in its hash
 
     def test_rows_are_grouped_under_the_library_they_come_from(self):
         self.assertEqual({r.get("group") for r in rows(self.data).values()}, {"From plans"})
         self.assertIn("**From plans**", self.text)
 
     def test_an_outcome_is_laid_beside_the_row_it_names_and_says_same(self):
-        beside1 = beside(self.data, "ROW-plans-PLN-0001")
-        self.assertEqual(len(beside1), 1)
-        self.assertIn("outcome done", beside1[0])
-        self.assertIn("wording same", beside1[0])
-        self.assertIn("no evidence named", beside1[0])
+        rows = beside_rows(self.data, "ROW-plans-PLN-0001")
+        self.assertEqual([(r["label"], r["text"]) for r in rows], [("Outcome", "done"), ("Evidence", "none named")])
+        for r in rows:                                    # the input's hash: the outcome's own row in built_from's folder
+            self.assertRegex(r["input"], "^[0-9a-f]{64}$")
+            self.assertNotIn("id", r)                     # this outcome has no id of its own
+        reworded = beside(self.data, "ROW-plans-PLN-0001", "Outcome")
+        self.assertNotIn("reworded", reworded[0])
 
     def test_the_evidence_the_outcome_names_is_named(self):
         self.c.outcome(1, "done", evidence=["checklist:list-1", "a" * 64])
         _, data, _ = phase(self, self.c.inputs)
-        text = beside(data, "ROW-plans-PLN-0001")[0]
-        self.assertIn("evidence checklist:list-1, 1 hash", text)
+        text = beside(data, "ROW-plans-PLN-0001", "Evidence")[0]
+        self.assertEqual(text, "Evidence: checklist:list-1, 1 hash")
         self.assertNotIn("a" * 64, text)
 
     def test_a_row_with_nothing_handed_in_says_exactly_so_and_is_a_gap_for_a_person(self):
+        """The line is a `beside` row (label `Handed in`), so it is not text of the item: when an outcome arrives the row's hash does not move."""
         for n in (9, 10):
-            self.assertEqual(beside(self.data, f"ROW-plans-PLN-{n:04d}"), [])
-        self.assertEqual(self.text.count(f"| {NOTHING} |"), 2)
+            row = f"ROW-plans-PLN-{n:04d}"
+            self.assertEqual(beside(self.data, row), [])
+            self.assertEqual([r["text"] for r in beside_rows(self.data, row)], [NOTHING])
+            self.assertIn(f"{row}: Handed in: {NOTHING}\n", self.text)
+        self.assertEqual(self.text.count(f"Handed in: {NOTHING}"), 2)
         gaps = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(gaps["GAP-none"]["for"], "person")
         self.assertIn("2 rows: plans-PLN-0009, plans-PLN-0010", gaps["GAP-none"]["text"])
-        self.assertEqual(phasedoc.text_above(self.text).count("hand in an outcome or issue"), 2)   # sections 2 and 5, one gap
+        section5 = self.text.split("## 5. Gaps")[1].split("## 6.")[0]
+        self.assertNotIn("GAP-none", section5)             # a gap for a person is listed once, in section 2
+        persons = len([g for g in self.data["gaps"] if g["for"] == "person"])
+        self.assertIn(f'{persons} gap(s) for a person are listed under "Needs a person".', section5)
+        self.assertEqual([g for g in self.data["gaps"] if g["for"] != "person"], [])      # section 5 lists only gaps not for a person
 
     def test_an_issue_is_laid_beside_its_row_and_one_with_no_item_is_a_gap_of_its_phase(self):
-        self.assertTrue(any(t.startswith("issue blocked:") for t in beside(self.data, "ROW-plans-PLN-0004")))
+        self.assertTrue(any(t.startswith("Issue: blocked:") for t in beside(self.data, "ROW-plans-PLN-0004")))
         gap = next(g for g in self.data["gaps"] if g["id"].startswith("GAP-issue-plans-"))
         self.assertIn("no item (unclear)", gap["text"])
         self.assertEqual((gap["for"], gap.get("carried")), ("person", True))
@@ -87,13 +101,12 @@ class Rows(Base):
         old_sha = self.c.sha["PLN-0003"]
         newer.outcome(3, "done-differently", "Done a different way.", sha=old_sha)
         _, data, _ = phase(self, [newer.plan, newer.outcomes])
-        line = beside(data, "ROW-plans-PLN-0003")
+        line = beside(data, "ROW-plans-PLN-0003", "Outcome")
         self.assertEqual(len(line), 1)
-        self.assertIn("wording reworded since", line[0])
-        self.assertIn("outcome done-differently", line[0])
+        self.assertIn("done-differently, reworded since", line[0])
         # with the older plan handed in, what it was written against is shown
         _, data, _ = phase(self, [newer.plan, self.c.plan, newer.outcomes])
-        self.assertIn("(written against: Planned item number 3 is carried out.)", beside(data, "ROW-plans-PLN-0003")[0])
+        self.assertIn("(written against: Planned item number 3 is carried out.)", beside(data, "ROW-plans-PLN-0003", "Outcome")[0])
 
     def test_an_outcome_for_an_item_no_document_holds_is_a_gap_and_makes_no_row(self):
         form = self.c.outcome(10, "done")
@@ -106,12 +119,12 @@ class Rows(Base):
     def test_success_is_not_a_constant_and_detail_is_never_printed(self):
         for row in rows(self.data).values():
             self.assertNotIn("Success", shown(row))          # a row has no measure: there is nothing to state
-            self.assertEqual([r["label"] for r in row["shown"]], ["For", "Handed in"])
-            self.assertTrue(row.get("detail") is None or row["detail"].startswith("handed in: "))
+            self.assertEqual([r["label"] for r in row["shown"]], ["For"])
+            self.assertNotIn("detail", row)                  # no string convention is kept in `detail`
         work = phasedoc.text_above(self.text).split("### How to read this")[0]
         self.assertNotIn("as worded", work)
         self.assertNotIn("Success", work)
-        self.assertNotIn("handed in: ", work)                               # detail is data for programs
+        self.assertNotIn("handed in: ", work)
 
     def test_the_words_and_rules_are_a_legend_after_the_work(self):
         words = [i for i in self.data["items"] if i["kind"] == "word"]
@@ -149,7 +162,7 @@ class Rows(Base):
         self.assertGreater(phasedoc.legend_lines(self.text), 40)
 
     def test_the_first_line_says_who_has_to_score(self):
-        self.assertTrue(self.text.startswith("# Scoring guide, 10 rows: a person or an agent scores the blank ledger;"))
+        self.assertTrue(self.text.startswith("# Scoring guide, 10 rows: EVAL scores nothing;"))
 
 
 class Measures(Base):
@@ -180,19 +193,18 @@ class Measures(Base):
         values = '\n[[values]]\nmeasure = "M-01"\nvalue = 4\nunit = ""\nhow = "counted"\n'
         c.outcome(2, "done", values=values)
         _, data, text = phase(self, [*c.inputs, TASKING])
-        self.assertEqual(beside(data, "MEAS-s2t-M-01"), ["recorded 4"])
-        self.assertIn("recorded 4", text)
-        self.assertEqual(beside(data, "MEAS-s2t-M-01"), ["recorded 4"])
+        self.assertEqual(beside(data, "MEAS-s2t-M-01"), ["Outcome: recorded 4"])
+        self.assertIn("MEAS-s2t-M-01: Outcome: recorded 4", text)
 
     def test_no_value_no_target_and_a_target_in_words_are_each_said_plainly(self):
-        self.assertEqual(phasedoc.text_above(self.text).split("### How to read this")[0].count("| no value was recorded |"), 3)
+        self.assertEqual(phasedoc.text_above(self.text).split("### How to read this")[0].count("Handed in: no value was recorded"), 3)
         ids = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(ids["GAP-targets"]["for"], "person")
         self.assertIn("s2t-M-02 (in words: read it beside the value); s2t-M-03 (none)", ids["GAP-targets"]["text"])
         c = self.case(outcomes=(1,))
         c.outcome(2, "done", values='\n[[values]]\nmeasure = "M-02"\nvalue = "six days"\nunit = ""\nhow = "log"\n')
         _, data, _ = phase(self, [*c.inputs, TASKING])
-        self.assertEqual(beside(data, "MEAS-s2t-M-02"), ["recorded six days"])
+        self.assertEqual(beside(data, "MEAS-s2t-M-02"), ["Outcome: recorded six days"])
 
     def test_a_value_for_a_measure_no_document_holds_is_a_gap(self):
         c = self.case(outcomes=(1,))
@@ -212,6 +224,22 @@ class Measures(Base):
         self.assertEqual((row["id"], row["measure"], shown(row)["Success"]), ("MEAS-plans-MEAS-9", measure, "at most 3"))
         self.assertEqual(row["rests_on"], [{"input": plan["sha256"], "id": "PLN-0001"}])
 
+    def test_a_measure_that_does_not_say_what_it_measures_has_no_kind_and_a_gap_and_is_never_read_as_mop(self):
+        doc = json.loads(TASKING.read_text(encoding="utf-8"))
+        doc["measures"] = [{"id": "M-09", "indicator": "reports sent", "target": "at least 2"},
+                           {"id": "M-10", "kind": "other", "indicator": "calls made"}]
+        path = write(tmp(self), "tasking.json", doc)
+        _, data, text = phase(self, [*self.c.inputs, path])
+        found = {i["id"]: i for i in data["items"] if i["kind"] == "measure-row"}
+        self.assertEqual({k: v["measure"]["kind"] for k, v in found.items()}, {"MEAS-s2t-M-09": None, "MEAS-s2t-M-10": None})
+        said = {g["text"]: g for g in data["gaps"] if g["id"].startswith("GAP-kind-")}
+        self.assertEqual(sorted(said), ["measure M-09 does not say whether it measures performance or effectiveness",
+                                        "measure M-10 does not say whether it measures performance or effectiveness"])
+        self.assertTrue(all(g["for"] == "person" for g in said.values()))
+        self.assertEqual(phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", text), [*self.c.inputs, path]), ([], []))
+        self.assertFalse([g for g in data["gaps"] if g["id"].startswith("GAP-kind-") and "M-01" in g["text"]])    # a measure with a kind has none
+        self.assertEqual(guide.tasking_measures({"measures": [{"id": "M-1", "indicator": "x"}]})[0]["kind"], None)
+
     def test_a_target_is_read_as_a_number_an_op_or_words(self):
         self.assertEqual([guide.measure_target(t) for t in ("at least 5", "at most 2", "exactly 7", "9", 4, "2.5", "more than 3", "", None)],
                          [({"op": "at-least", "value": 5}, None), ({"op": "at-most", "value": 2}, None),
@@ -227,7 +255,32 @@ class Measures(Base):
         out = write(tmp(self), "s2t-outcome.json", {"schema": "s2t-outcome/1", "library": "s2t", "version": "0.1.0",
                                                     "measures": [{"id": "M-01", "value": 7}]})
         _, data, _ = phase(self, [*self.c.inputs, TASKING, out])
-        self.assertEqual(beside(data, "MEAS-s2t-M-01"), ["recorded 7"])
+        rows = beside_rows(data, "MEAS-s2t-M-01")
+        self.assertEqual([(r["label"], r["text"], r.get("id")) for r in rows], [("Outcome", "recorded 7", None)])
+
+
+class ConcernsAndUnder(Base):
+    def test_concerns_and_under_on_a_handed_in_item_are_read_and_carry_no_string_convention(self):
+        """EVAL does not need `concerns` or `under`: it reads the plan (the spine checks both), shows no `Concerns` column and keeps
+        nothing in `detail`."""
+        c = self.case()
+        items = [phasedoc.new_item("PLN-0001", "item", "Review the list.", rests_on=[]),
+                 phasedoc.new_item("PLN-0002", "item", "Record the owners.", rests_on=[], group="PLN-0001", concerns=["access list"],
+                                   under=["PLN-0001"])]
+        plan, _ = phasedoc.prepare({"library": "plans", "version": "0.1.0", "case": "C-1", "made_at": "2026-12-01T09:00:00Z",
+                                    "items": items, "headline": "Two.", "built_from": [], "revised_from": None})
+        path = write(c.dir, "PLANS_20261201T090000Z.md", phasedoc.render(plan))
+        code, data, text = phase(self, [path])
+        self.assertEqual(code, 0)
+        found = rows(data)
+        self.assertEqual(sorted(found), ["ROW-plans-PLN-0001", "ROW-plans-PLN-0002"])
+        for row in found.values():
+            self.assertNotIn("concerns", row)
+            self.assertNotIn("under", row)
+            self.assertNotIn("detail", row)
+        self.assertNotIn("Concerns", phasedoc.text_above(text))
+        self.assertEqual(phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", text), [path]), ([], []))
+        self.assertFalse([i for i in data["items"] if "detail" in i])
 
 
 class NoScore(Base):
@@ -254,7 +307,7 @@ class PlugAndPlay(Base):
         code, data, text = phase(self, [c.plan])
         self.assertEqual(code, 0)
         self.assertTrue(text.startswith("# Nothing was handed in for any of the 10 rows"))
-        self.assertEqual(text.count(f"| {NOTHING} |"), 10)
+        self.assertEqual(text.count(f"Handed in: {NOTHING}"), 10)
         self.assertIn("10 rows", next(g for g in data["gaps"] if g["id"] == "GAP-none")["text"])
 
     def test_handed_nothing_it_says_what_it_needs_and_exits_zero(self):

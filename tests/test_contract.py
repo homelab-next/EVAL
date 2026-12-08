@@ -69,6 +69,12 @@ def walk(value, path=""):
             yield from walk(inner, f"{path}[]")
 
 
+# Part 17 revision 3 (C4, C1): EVAL's kind `found` is dropped from `describe`, and no item of EVAL holds a `detail` any more
+# (what was handed in is `beside`). Nothing else may go.
+REVISION_3_DROPPED = {("library-describe/1 describe", "phase.id_shape.found"), ("library-describe/1 describe", "phase.same_thing.found"),
+                      ("phase-document/1 phase", "items[].detail")}
+
+
 def shape(value, maps):
     """{path: sorted type names}. Under a path named in maps the keys are data, so they count as one: 'x.*'."""
     found = {}
@@ -210,6 +216,9 @@ class Contract(unittest.TestCase):
         for name, kept in json.loads(SHAPES.read_text(encoding="utf-8")).items():
             self.assertIn(name, now, "a command or its schema is gone: that needs a new schema number")
             for path, kinds in kept.items():
+                if (name, path) in REVISION_3_DROPPED:
+                    self.assertNotIn(path, now[name])
+                    continue
                 with self.subTest(output=name, path=path):
                     self.assertIn(path, now[name], "a key is gone: that needs a new schema number")
                     self.assertLessEqual(set(kinds), set(now[name][path]), "a key changed type")
