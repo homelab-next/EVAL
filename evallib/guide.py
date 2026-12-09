@@ -29,6 +29,7 @@ TOKEN = "eval"
 from . import __version__ as VERSION
 LEDGER = "eval-ledger/1"
 S2T_TASKING, S2T_OUTCOME = "s2t-tasking/2", "s2t-outcome/1"
+PLAIN_KIND = re.compile(r"[a-z][a-z0-9]{0,15}:[A-Za-z0-9][A-Za-z0-9._-]{0,40}")
 TARGET = re.compile(r"(?:(at least|at most|exactly)\s+)?([0-9]{1,15})")
 OPS = {"at least": "at-least", "at most": "at-most", "exactly": "equals"}
 OP_WORDS = {"at-least": "at least", "at-most": "at most", "equals": "exactly"}
@@ -158,9 +159,12 @@ def tasking_objectives(record):
 # ---------------------------------------------------------------- the build
 
 class Build:
-    def __init__(self, loaded, case, made_at):
+    def __init__(self, loaded, case, made_at, rows_from=()):
         self.case, self.made_at = case, made_at
         self.registry = registry_module.default()
+        self.rows_from = {self.module_of(t) or t for t in rows_from} if rows_from else None   # None: rows from every document
+        self.gave_rows = set()    # the modules a row was made from
+        self.not_known = set()    # `library:kind` of the items whose kind the registry does not know: read as not work
         self.loaded = loaded
         self.unused = list(self.loaded.unused())
         self.cause, self.items, self.gaps, self.assumptions, self.read = {}, {}, [], [], []
@@ -175,6 +179,10 @@ class Build:
         self.measures = {}        # a measure's own ID -> the guide row id of its measure-row
         self.assumed = set()
         self.old_items = {}
+        self.lesson_rows = {}     # (the lesson's document hash, its item ID) -> the `read` row of the lesson
+        self.lesson_for = {}      # (library, lesson item ID) -> {sha, note, mark, name}: a lesson addressed to this module
+        self.proposed = {}        # note ID -> its row of `proposed`
+        self.also = {}            # note ID -> the further causes of its change
 
     # ---- the documents
     def documents(self):
@@ -214,6 +222,9 @@ class Build:
 
     # ---- the rows
     def make_rows(self):
+        """A row only for an item that is work (the registry says `acts: true` for its kind: E2) and, with `--rows-from`, of a document of
+        a module named there; a measure on any item, whatever its kind, makes a measure row. A kind the registry does not know is read as
+        not work and named in an assumption."""
         for (lib, iid), (item, inp, data) in sorted(self.plan.items()):
             state = item.get("state")
             rid = row_id(lib, iid)
@@ -222,28 +233,104 @@ class Build:
                 continue
             if state == "retired" and rid not in self.old_items:
                 continue
-            # a row is never retired: the checker reads a retirement as the input no longer holding the item, and a plan keeps a
-            # retired item in its items. The row stays to be scored and says the plan has retired the item.
-            self.rows[rid] = {"kind": "row", "lib": lib, "iid": iid, "input": inp, "text": item["text"], "retired": state == "retired",
-                              "rest": {"input": inp.sha256, "id": iid},
-                              "cause": {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name}}
-            if item.get("lane") == LANE_PLAN:         # the plan lists the item as done by a record: kept as its lane, never read as a score
-                self.rows[rid]["plan_lane"] = LANE_PLAN
-                self.rows[rid]["plan_beside"] = [{"label": PLAN_RECORD, "text": b["text"], "input": inp.sha256}
-                                                 for b in item.get("beside") or [] if isinstance(b, dict) and isinstance(b.get("text"), str)]
+            kind = item.get("kind")
+            flag = None if item.get("legend") is True else self.registry.acts(lib, kind)
+            if flag is None and item.get("legend") is not True:
+                self.not_known.add(f"{self.module_of(lib) or lib}:{kind}")
+            module = self.module_of(lib) or lib
+            if flag is True and (self.rows_from is None or module in self.rows_from):
+                self.gave_rows.add(module)
+                self.make_row(rid, lib, iid, item, inp, state)
             measure = valid_measure(item.get("measure"))
             if measure:
                 self.add_measure(lib, measure, {"input": inp.sha256, "id": iid},
-                                 {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name})
+                                 {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name}, item.get("sha256"))
 
-    def add_measure(self, lib, measure, rest, cause):
+    def make_row(self, rid, lib, iid, item, inp, state):
+        # a row is never retired: the checker reads a retirement as the input no longer holding the item, and a plan keeps a
+        # retired item in its items. The row stays to be scored and says the plan has retired the item.
+        self.rows[rid] = {"kind": "row", "lib": lib, "iid": iid, "input": inp, "text": item["text"], "retired": state == "retired",
+                          "rest": {"input": inp.sha256, "id": iid}, "item_sha": item.get("sha256"),
+                          "cause": {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name}}
+        if item.get("lane") == LANE_PLAN:         # the plan lists the item as done by a record: kept as its lane, never read as a score
+            self.rows[rid]["plan_lane"] = LANE_PLAN
+            self.rows[rid]["plan_beside"] = [{"label": PLAN_RECORD, "text": b["text"], "input": inp.sha256}
+                                             for b in item.get("beside") or [] if isinstance(b, dict) and isinstance(b.get("text"), str)]
+
+    def add_measure(self, lib, measure, rest, cause, item_sha=None):
         rid = self.measures.get(measure["id"]) or measure_id(lib, measure["id"])
         if rid in self.rows:         # the same measure from another document: a source of its own, a cause of a later change
             self.rows[rid]["sources"].append((cause, measure))
             return
         self.rows[rid] = {"kind": "measure-row", "lib": lib, "iid": measure["id"], "text": measure["indicator"], "measure": measure,
-                          "rest": rest, "cause": cause, "sources": [(cause, measure)]}
+                          "rest": rest, "cause": cause, "sources": [(cause, measure)],
+                          "item_sha": item_sha or rest["input"]}
         self.measures[measure["id"]] = rid
+
+    # ---- lessons (revision 5, E1): a lesson for this module is read whatever its state; it proposes a note and applies nothing
+    def read_lessons(self):
+        held = phasedoc._lessons_for(TOKEN, list(self.loaded._all()), self.registry)
+        for inp, it, lib in sorted(held, key=lambda x: (x[0].sha256, str(x[1].get("id")))):
+            iid, said = it.get("id"), it.get("text")
+            if not (isinstance(iid, str) and PLAIN_TOKEN.fullmatch(iid) and isinstance(said, str) and isinstance(it.get("sha256"), str)):
+                continue
+            mark = {"kind": "lesson", "input": inp.sha256, "id": iid}
+            key = f"lesson {lib} {iid} {it['sha256']}"
+            ident = _plain_id(f"ROW-{lib}-", f"{iid}-{it['sha256'][:8]}")
+            note = next((n for n in self.old_items.values() if n.get("detail") == key), None)
+            if note is None and it.get("state") != "retired":
+                note = phasedoc.new_item(ident, "row", said, state="proposed", detail=key, carried=True, group="Lessons for EVAL")
+                self.items[ident] = note
+                self.proposed[ident] = {"id": ident, "item": None, "change": "added", "text": said, "carried": True,
+                                        "cause": {**mark, "name": inp.name}}
+                effect = "proposed"
+            elif note is None:
+                effect = "nothing-to-change"          # a retired lesson is withdrawn: nothing is proposed from it
+            else:
+                self.items[note["id"]] = note
+                if note["state"] == "proposed":
+                    self.proposed[note["id"]] = next((r for r in self.old.get("proposed", []) if r.get("id") == note["id"]), None) \
+                        or {"id": note["id"], "item": None, "change": "added", "text": note["text"], "carried": True,
+                            "cause": {**mark, "name": inp.name}}
+                effect = {"proposed": "proposed", "current": "nothing-to-change", "retired": "rejected"}[note["state"]]
+            self.lesson_rows[(inp.sha256, iid)] = {**mark, "effect": effect}
+            self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": note["id"] if note else None, "mark": mark, "name": inp.name}
+        taken = {i.sha256 for i, _, _ in held}
+        for inp in self.loaded._all():                # a LEARN document with nothing for this module says so, once
+            if inp.kind == "document" and isinstance(inp.value, dict) and inp.sha256 not in taken \
+                    and self.module_of(inp.value.get("library")) == phasedoc.LESSON_MODULE != TOKEN:
+                self.read.append({"kind": "lesson", "input": inp.sha256, "id": inp.name, "effect": "none-for-this-module"})
+
+    def lesson_decision(self, inp, rec):
+        """A person's decision about a lesson (E1 c, d): accept applies nothing here (EVAL has no way to), reject retires the note and it is
+        not proposed again while the lesson's hash is unchanged; a model's or persona's counts for nothing. True where it was read."""
+        about = rec["about"]
+        hit = self.lesson_for.get((self.module_of(about["library"]) or about["library"], about["item"]))
+        if hit is None:
+            return False
+        mark = {"kind": "decision", "input": inp.sha256, "id": rec["id"]}
+        if not records.counts(rec)[0]:
+            self.unused.append({"name": inp.name, "why": "counts for nothing: " + records.counts(rec)[1], "fault": False})
+            self.read.append({**mark, "effect": "counts-for-nothing"})
+            return True
+        note = self.items.get(hit["note"])
+        if about["item_sha256"] != hit["sha"] or note is None or (note["state"] == "retired" and rec["decision"] == "accept"):
+            self.read.append({**mark, "effect": "stale"})
+            return True
+        effect = "nothing-to-change"
+        if rec["decision"] == "reject" and note["state"] == "proposed":
+            self.items[note["id"]] = {**note, "state": "retired"}
+            self.proposed.pop(note["id"], None)
+            self.cause[note["id"]] = {**mark, "name": inp.name}
+            self.also[note["id"]] = [{**hit["mark"], "name": hit["name"]}]
+            self.lesson_rows[(hit["mark"]["input"], hit["mark"]["id"])]["effect"] = "rejected"
+            effect = "applied"
+        elif rec["decision"] == "accept" and note["state"] == "proposed":
+            self.lesson_rows[(hit["mark"]["input"], hit["mark"]["id"])]["effect"] = "nothing-to-change"
+            self.items[note["id"]] = {**note, "beside": [{"label": "Decision", "text": "accepted, and this module does not know how to "
+                                      "apply it: a person edits the input", "input": inp.sha256, "id": rec["id"]}]}
+        self.read.append({**mark, "effect": effect})
+        return True
 
     # ---- the Strat2Task-style documents
     def make_measures(self):
@@ -258,11 +345,12 @@ class Build:
             rest = {"input": inp.sha256, "id": tid}
             cause = {"kind": "record", "input": inp.sha256, "id": tid, "name": inp.name}
             for m in tasking_measures(rec):
-                self.add_measure(lib, m, rest, cause)
+                self.add_measure(lib, m, rest, cause, inp.sha256)
             for o in tasking_objectives(rec):
                 rid = objective_id(lib, o["id"])
                 if rid not in self.rows:
-                    self.rows[rid] = {"kind": "objective", "lib": lib, "iid": o["id"], "text": o["text"], "rest": rest, "cause": cause}
+                    self.rows[rid] = {"kind": "objective", "lib": lib, "iid": o["id"], "text": o["text"], "rest": rest, "cause": cause,
+                                  "item_sha": inp.sha256}
 
     # ---- what was handed in: it goes BESIDE its row (`beside`, not in the row's hash)
     def lay(self, rid, label, text, inp, ident=None, order=0):
@@ -390,7 +478,7 @@ class Build:
                 if (r.get("key") or r["row"]) in replaced or r["row"] not in self.rows or not str(r.get("score", "")).strip():
                     continue
                 said = str(r["score"]) + (f": {r['reason']}" if r.get("reason") else "")
-                was = next((i for i in self.old_items.values() if i["id"] == r["row"] and i.get("sha256") == r.get("item_sha256")), None)
+                was = next((i for i in self.old_items.values() if i["id"] == r["row"] and i.get("sha256") == (r.get("row_sha256") or r.get("item_sha256"))), None)
                 if was and was.get("text") != self.rows[r["row"]]["text"]:
                     said += " (reworded since)"
                 key = r.get("key")
@@ -407,6 +495,8 @@ class Build:
                                         "why": "the decision is not whole: `eval record check` says what is wrong with it"})
                     continue
                 about = rec["about"]
+                if self.lesson_decision(inp, rec):
+                    continue
                 if self.registry.find(about["library"]) is not self.registry.find(TOKEN):
                     self.unused.append({"name": inp.name, "why": "a decision about another module", "fault": False})
                     continue
@@ -477,7 +567,8 @@ class Build:
             beside = self.beside_of(rid, info)
             self.items[rid] = phasedoc.new_item(rid, info["kind"], info["text"], rests_on=[info["rest"]], group=group, carried=True,
                                                 shown=self.shown_of(info), beside=beside, measure=info.get("measure"),
-                                                lane=self.lane_of(info, beside), for_=self.module_of(info["lib"]))
+                                                lane=self.lane_of(info, beside), for_=self.module_of(info["lib"]),
+                                                detail=info.get("item_sha"))
             self.cause[rid] = info["cause"]
         # not handed in again is not taken back: an earlier item that nothing made this time is kept as it was
         kept_rows = 0
@@ -513,33 +604,34 @@ class Build:
         items = self.items
         live = lambda i: i["state"] == "current"
         scoreable = [i for i in items.values() if i["kind"] in ("row", "measure-row", "objective") and live(i)]
-        bare, bare_targets = [], []
+        bare, bare_targets, no_value, no_kind = [], [], [], []
         for item in sorted(items.values(), key=lambda i: i["id"]):
             if item["kind"] == "row" and live(item):
                 if not any(r.get("label") in ("Outcome", "Evidence", "Issue") for r in item.get("beside") or []):
-                    bare.append(item["id"][4:])
+                    bare.append(item["id"])
             elif item["kind"] == "measure-row" and live(item):
                 m = item.get("measure") or {}
+                if not any(r.get("label") == "Outcome" for r in item.get("beside") or []):
+                    no_value.append(item["id"])
                 if m and m.get("kind") is None:
-                    self.gaps.append({"id": _plain_id("GAP-kind-", m["id"]), "text": NO_KIND.format(m["id"]),
-                                      "closes": "a document says whether the measure is of performance or of effectiveness",
-                                      "for": "person"})
+                    no_kind.append(item["id"])
                 if m and m.get("target") is None:
-                    bare_targets.append(f"{item['id'][5:]} ({'in words: read it beside the value' if m.get('target_in_words') else 'none'})")
-        if bare_targets:
-            self.gaps.append({"id": "GAP-targets", "text": "No target a value can be held against: " + "; ".join(bare_targets[:3])
-                              + (f"; and {len(bare_targets) - 3} more" if len(bare_targets) > 3 else "") + ".",
-                              "closes": "a person reads the words; a document gives the others one", "for": "person"})
-        if bare:
-            shown, size = [], 0
-            for name in bare:
-                if size + len(name) > 250:
-                    break
-                shown.append(name)
-                size += len(name) + 2
-            more = f" and {len(bare) - len(shown)} more" if len(shown) < len(bare) else ""
-            self.gaps.append({"id": "GAP-none", "text": f"Nothing handed in for {len(bare)} row" + ("s" if len(bare) != 1 else "")
-                              + f": {', '.join(shown)}{more}.", "closes": "hand in an outcome", "for": "person"})
+                    bare_targets.append(item["id"])
+        # many items, one gap (E5): the IDs are its `items`, and each row still sits under its lane
+        for ident, found, text, closes in (
+                ("GAP-kind", no_kind, "a measure does not say whether it measures performance or effectiveness",
+                 "a document says whether each measure is of performance or of effectiveness"),
+                ("GAP-targets", bare_targets, "no target a value can be held against: a person reads the words beside the value where "
+                 "the target is in words, and a document gives the others one", "a person reads the words; a document gives the others one"),
+                ("GAP-novalue", no_value, "no value was recorded for these measures", "hand in an outcome or a Strat2Task-style outcome that records a value"),
+                ("GAP-none", bare, "nothing was handed in for these rows", "hand in an outcome")):
+            if found:
+                self.gaps.append({"id": ident, "text": text, "closes": closes, "for": "person", "items": found})
+        if self.rows_from:
+            mute = sorted(t for t in self.rows_from if t not in self.gave_rows)
+            if mute:
+                self.gaps.append({"id": "GAP-rowsfrom", "text": "--rows-from names modules that gave no row: " + ", ".join(mute) + ".",
+                                  "closes": "hand in a document of that module with an item that is work, or take the name out", "for": "person"})
         if scoreable:
             self.gaps.append({"id": "GAP-score", "text": "Score the ledger: no row has a score.",
                               "closes": "`eval ledger new`, then fill it",
@@ -549,7 +641,7 @@ class Build:
                               "hand in the phase documents that were acted on, then the outcomes and issues written about them",
                               "for": "hub"})
         elif not any(i["kind"] == "row" for i in items.values()):
-            self.gaps.append({"id": "GAP-rows", "text": "No phase document with a planned item was handed in: there is no row to score.",
+            self.gaps.append({"id": "GAP-rows", "text": "No planned item that is work was handed in: there is no row to score.",
                               "closes": "hand in the phase document that was acted on", "for": "hub"})
         lines = sum(len(t.lines()) for t in self.loaded.texts())
         if lines:
@@ -564,7 +656,24 @@ class Build:
             "proposed": ("A planned item that is only proposed has no row: nothing was decided to be done.", "the rows"),
             "value": ("A recorded value is laid beside its measure, never compared.", "what a value is held against"),
         }
-        return [{"id": f"A-{key}", "text": said[key][0], "stands_for": said[key][1]} for key in sorted(self.assumed)]
+        found = [{"id": f"A-{key}", "text": said[key][0], "stands_for": said[key][1]} for key in sorted(self.assumed)]
+        if self.not_known:
+            named = sorted(k for k in self.not_known if PLAIN_KIND.fullmatch(k))
+            shown, size = [], 0
+            for name in named:
+                if size + len(name) > 250:
+                    break
+                shown.append(name)
+                size += len(name) + 2
+            left = len(self.not_known) - len(shown)
+            found.append({"id": "A-kinds", "text": "An item of a kind the registry does not know is read as not work and has no row; "
+                          "left out: " + ", ".join(shown) + (f" and {left} more" if left else "") + ".",
+                          "stands_for": "which items are work"})
+        if self.rows_from is None and self.gave_rows:
+            found.append({"id": "A-rows", "text": "Rows come from every document handed in; these modules gave rows: "
+                          + ", ".join(sorted(self.gave_rows)) + ". Two documents may plan one piece of work: say --rows-from.",
+                          "stands_for": "which documents say what is work"})
+        return sorted(found, key=lambda a: a["id"])
 
     def headline(self):
         rows = [i for i in self.items.values() if i["kind"] == "row" and i["state"] == "current"]
@@ -581,14 +690,15 @@ class Build:
                 if empty else f"Scoring guide, {parts}: a person or an agent scores the blank ledger; EVAL scores nothing.")
 
 
-def build(paths, case=None, made_at=None):
-    """The guide for some paths: the data, complete and hashed. The text is `phasedoc.render_text(data)`."""
-    return build_loaded(inputs.read_all(list(paths)), case, made_at)
+def build(paths, case=None, made_at=None, rows_from=()):
+    """The guide for some paths: the data, complete and hashed. The text is `phasedoc.render_text(data)`. `rows_from`: the tokens of the
+    modules whose documents may give rows (E2); none: every document may."""
+    return build_loaded(inputs.read_all(list(paths)), case, made_at, rows_from)
 
 
-def build_loaded(loaded, case=None, made_at=None):
+def build_loaded(loaded, case=None, made_at=None, rows_from=()):
     """The guide for inputs already read (the MCP server hands in documents and records as objects)."""
-    b = Build(loaded, case, made_at)
+    b = Build(loaded, case, made_at, rows_from)
     b.documents()
     b.make_rows()
     b.make_measures()
@@ -596,6 +706,7 @@ def build_loaded(loaded, case=None, made_at=None):
     b.read_strat_outcomes()
     b.read_issues()
     b.read_ledger()
+    b.read_lessons()
     b.other_records()
     b.finish()
     old = b.old
@@ -604,10 +715,12 @@ def build_loaded(loaded, case=None, made_at=None):
         "built_from": b.loaded.built_from(),
         "revised_from": {"name": b.old_input.name, "sha256": old["sha256"]} if old else None,
         "items": [b.items[i] for i in sorted(b.items, key=lambda i: (KIND_ORDER.index(b.items[i]["kind"]), LANES.index(b.items[i].get("lane")), i))],
-        "assumptions": b.assume(), "gaps": b.gaps, "changes": [], "proposed": [], "asked": [], "answers": [],
-        "read": sorted(b.read, key=lambda r: (r["id"], r["input"])),
+        "assumptions": b.assume(), "gaps": b.gaps, "changes": [], "proposed": [b.proposed[i] for i in sorted(b.proposed)], "asked": [], "answers": [],
+        "read": sorted([*b.read, *b.lesson_rows.values()], key=lambda r: (r["id"], r["input"])),
         "unused": [], "suggested_timing": [],
     }
+    if b.rows_from:
+        data["arguments"] = {"rows_from": sorted(b.rows_from)}
     seen, unused = set(), []
     for row in b.unused:
         key = (row["name"], row["why"])
@@ -626,6 +739,7 @@ def build_loaded(loaded, case=None, made_at=None):
         for row in phasedoc.diff(old, new):
             causes = b.change_causes(row["item"], b.old_items.get(row["item"], {}), now.get(row["item"], {})) \
                 if row["change"] == "changed" else [b.cause.get(row["item"])]
+            causes = [*causes, *b.also.get(row["item"], [])] if causes[0] else causes
             rows.append({**row, "cause": causes[0], **({"also": causes[1:]} if len(causes) > 1 else {})})
         data["changes"] = [r for r in rows if r["cause"]]
         new, _ = phasedoc.prepare(data)

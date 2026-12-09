@@ -14,7 +14,7 @@ import traceback
 from . import __version__, describe, guide, ledger
 from .spine import inputs, phasedoc
 from .spine.canon import canonical
-from .spine.text import is_time
+from .spine.text import TOKEN as PLAIN_TOKEN, is_time
 
 PROTOCOL = "2025-11-25"
 SERVER = {"name": "eval", "version": __version__}
@@ -39,7 +39,9 @@ TOOL_LIST = [
           "(phase-document/1). EVAL scores nothing; every score is left for a person or an agent.",
           {"documents": {**OBJECTS, "description": "phase documents, each the whole data object (as the data block holds it)"},
            "records": {**OBJECTS, "description": "records: outcomes, issues, a Strat2Task-style document, an earlier filled ledger"},
-           "case": {"type": "string", "maxLength": 100}, "made_at": {"type": "string", "maxLength": 20}}),
+           "case": {"type": "string", "maxLength": 100}, "made_at": {"type": "string", "maxLength": 20},
+           "rows_from": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 100},
+                         "description": "tokens of the modules whose documents may give rows; none: every document"}}),
     _tool("eval_check_ledger", "The FORM of a filled ledger (eval-ledger/1) as an object: whether it is complete, never whether a "
           "score is right. Give the guide's data to check completeness.",
           {"ledger": {"type": "object"}, "guide": {"type": "object"}, "earlier": {"type": "object"}}, ["ledger"]),
@@ -74,7 +76,7 @@ def _objects(arguments, key):
 
 
 def run_phase(arguments):
-    unknown = set(arguments) - {"documents", "records", "case", "made_at"}
+    unknown = set(arguments) - {"documents", "records", "case", "made_at", "rows_from"}
     if unknown:
         raise ToolError(f"unknown argument: {sorted(unknown)[0]}")
     case, made_at = arguments.get("case"), arguments.get("made_at")
@@ -82,6 +84,9 @@ def run_phase(arguments):
         raise ToolError("case is a text")
     if made_at is not None and not is_time(made_at):
         raise ToolError("made_at is a real UTC time, YYYY-MM-DDTHH:MM:SSZ")
+    tokens = arguments.get("rows_from", [])
+    if not (isinstance(tokens, list) and len(tokens) <= 50 and all(isinstance(t, str) and PLAIN_TOKEN.fullmatch(t) for t in tokens)):
+        raise ToolError("rows_from is a list of module tokens")
     made = []
     for number, data in enumerate(sorted(_objects(arguments, "documents"), key=lambda d: str(d.get("sha256"))), 1):
         problems = phasedoc.shape_problems(data)
@@ -94,7 +99,7 @@ def run_phase(arguments):
         except ValueError:
             raise ToolError(f"record {number} cannot be read: a floating-point number")
         made.append(inputs._from_value(f"record-{number}.json", raw, record))
-    data = guide.build_loaded(inputs.Loaded(made), case, made_at)
+    data = guide.build_loaded(inputs.Loaded(made), case, made_at, tokens)
     return data
 
 
