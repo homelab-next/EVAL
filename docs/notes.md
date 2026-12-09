@@ -399,6 +399,64 @@ screen count is still only reported: nothing was cut or shortened, and every row
 - **The walk.** HUB's loop (`tests/loop/run_loop.py`) with this code: the cycle-2 guide of EVAL names a row of `built_from` for every input, and no document of the
   walk lists a gap twice; both EVAL guides pass both checkers with their inputs.
 
+## The intent grade
+
+Built from HUB's `docs/slice-2.md`, section 6, item 1 (the approved design). EVAL gives the method and the criteria; it never grades. A length or a
+screen count is only reported, and nothing was cut or shortened to meet one.
+
+**What it is.** For each piece of work (a `row`, so an item whose kind is `acts: true`) the guide lays, on the same row, four things as `beside` rows
+(not in the row's hash, each naming the input it came from): `Intent`, `Request`, `Plan`, `Output`. `Intent` is the goal, effect, objective or criteria
+(kinds `goal`, `effect`, `objective`, `criteria`, which the registry says are not work) that the item reaches through `rests_on` (into a handed-in
+document), `under` and `group` (an ID of its own document), up to eight steps, nearest first, each in its own words with `<kind> <ID> (<module>): <text>`;
+a Strat2Task-style tasking whose `task.id` is the item's ID gives its `trace` objectives the same way. `Request` is the item's text. `Plan` is the plan
+item's own `shown` rows (its module, role and order, in PLANS' words) and `concerns`, and then one row for each limit of the plan document it is in. `Output`
+is each outcome handed in for the item, `<result>: <what>; evidence: <the evidence as written>` (the hashes are not shortened here, unlike the `Evidence`
+row). The legend holds the four words once, each with its criteria, and RULE-08 to RULE-11 (the two grades answer different questions: `done` and
+`does not meet intent`, `done-differently` and `meets intent`; the grade is the floor, given also where there is no measure; `intent_why` is required for
+three words; a method's own score is read, never redone). The ledger's `intent` and `intent_why` are checked for form only (`docs/ledger.md`).
+
+**Where an outcome carries a score from the method that did the work.** The outcome form (HUB's `records.py`) allows `[[values]]` (`measure`, `value`,
+`unit`, `how`) and nothing else that is a score; each row of it is laid beside the work row as `Scored by the method: by <who>: measure <m> is <value>
+<unit> (<how>)`, in addition to the old behaviour (a value for a measure that a document holds is still laid beside that measure; one for a measure no
+document holds is still a gap). EVAL does not compare or judge it.
+
+**A text that is no form.** Before: a text or Markdown file handed in that is no family record and no phase document was read by the spine's
+`inputs.read_file` as kind `text` (its hash is that of its bytes, a `built_from` row of kind `text`); EVAL then made no use of it, listed it under
+`unused` with `fault: false` and `EVAL makes rows from phase documents only; a text is not used`, and added one gap for a person, `GAP-lines`
+(`N lines of the owner's text were handed in: ...plan them in a phase document first`). It was neither an error nor a fault, and neither was it used or
+shown. (A `.json` or `.toml` with no or an unlisted schema, a Markdown file whose data block cannot be used, a non-text file and one over its size limit
+are `unused` with `fault: true`: that is the contract, and it is unchanged.) Now the text is carried: the `built_from` row (its hash) stays; a line that
+names an ID the guide holds (a row's ID, or the planned item's, measure's or objective's own ID, matched as a whole token) is laid beside each row it names
+as `Handed in (not on a form)` (the line, screened by the danger screen as other handed-in text is, with the line's own `ln-` ID); the rest is ONE
+`unused` row per file, `fault: false`: `handed in and not placed: N of its M lines name no item this guide holds`. `GAP-lines` is gone. A row with only such
+a line beside it counts as something handed in: it is not under `Nothing handed in`.
+
+**What it is not.** It is not a score, a verdict or a recommendation: no word is chosen for the scorer, the guide never says which intent word fits (the
+gap `no intent was handed in for these rows` lists the rows; the legend's criterion for `cannot tell` says missing intent or output is that word). It does
+not weigh `Scored by the method` or the text lines. `eval check` never compares `score` and `intent`. It adds no measure and no target.
+
+**What is awkward.**
+
+1. **`no intent was handed in` cannot be a row.** 17.12.36 says a `beside` row always names an input, and that "nothing handed in" is said in the item's
+   text, a `shown` row or a gap, never in `beside`; `shown` is in the row's hash and would move it when an intent arrives, so it is a gap with `items`, for a
+   person, and the absence of an `Intent` row on a row is the rest. A rule 17.12.36 could add: a `beside` row naming the plan document as `input` with the
+   text `no intent was handed in` would put it on each row, but that is not what the contract allows.
+2. **The word IDs.** HUB's registry gives EVAL's word IDs the shape `WORD-(item|measure|objective)-[a-z-]+`, which has no `intent`. The intent words are
+   `WORD-item-intent-meets-intent` (and `-partly-meets-intent`, `-does-not-meet-intent`, `-cannot-tell`): a word about an item. HUB's registry should add
+   `intent` to the shape if the owner wants `WORD-intent-...`.
+3. **Duplication.** `Outcome` and `Evidence` are kept as they were, so `Output` repeats them, and `Request` repeats the row's own cell. The line under a
+   table grows by about two lines a row: sections 1 to 5 are 123 and 126 lines in the examples (91 before; the legend 66 lines, 51 before). That is
+   four screens by the checker's count instead of three, a note and no cut. Every line is also cut at 200 characters by the renderer, with a counted note
+   (the data holds the whole text).
+4. **Limits are the plan document's, all of them.** The plan does not say which limit bears on which step, so every limit of the document is laid beside
+   every row. With 20 limits and 100 rows that is 2,000 `Plan` rows.
+5. **Texts in a folder are not placed.** The spine reads a text file inside a folder only as part of the folder's hash; EVAL cannot lay its lines. A text must be
+   handed in on its own. The match on an ID is by token: a line that names `PLN-0009` in passing is laid beside that row.
+6. **Last time's grade is not shown.** `Last time` still shows the item score and its reason; the intent grade of the earlier ledger is not laid beside the row.
+7. **A ledger that gives the grade gives it everywhere.** A correction row must carry its own `intent` once any row has one, or the check says the piece of
+   work has none. An older ledger is one note, not a problem.
+8. **A model's own score** (`by model:...`) is laid beside the row exactly as a person's: EVAL does not weigh who said it.
+
 ## Where the spec was followed exactly
 
 The scoring words and rules of the outline, section 3 (the rules are seven, with one added: no score is an average or a percentage);

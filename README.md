@@ -13,7 +13,7 @@ handed in beside it, says how to score, and leaves the score blank. It takes no 
 clock. Python standard library only; Apache-2.0.
 
 ```sh
-python3 -m evallib phase examples/cycle1/PLANS_20261201T090000Z.md examples/cycle1/outcomes examples/cycle1/issues examples/cycle1/tasking-1.json --case C-EXAMPLE --made-at 2026-12-10T09:00:00Z
+python3 -m evallib phase examples/cycle1/PLANS_20261201T090000Z.md examples/cycle1/GOALS_20261130T090000Z.md examples/cycle1/outcomes examples/cycle1/issues examples/cycle1/tasking-1.json examples/cycle1/notes-from-lead.txt --case C-EXAMPLE --made-at 2026-12-10T09:00:00Z
 python3 -m evallib ledger new examples/cycle1/EVAL_20261210T090000Z.md --made-at 2026-12-11T10:00:00Z
 python3 -m evallib check examples/cycle1/ledger-filled.toml examples/cycle1/EVAL_20261210T090000Z.md
 python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_20261210T090000Z.md  # exit 1: every score is blank
@@ -25,7 +25,7 @@ python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_
 |---|---|
 | `eval phase [INPUT...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--rows-from TOKEN ...] [--json]` | the scoring guide, a `phase-document/1` (contract 17.2); `--out` needs `--made-at` and prints the file's NAME; a file is never written over; `--rows-from` (repeatable) says which modules' documents give rows; `--help` prints usage |
 | `eval ledger new GUIDE [--out DIR --made-at TIME]` | the blank ledger of a guide, a TOML form (`eval-ledger/1`) |
-| `eval ledger describe [--json]` | the shape of `eval-ledger/1`: every key, every allowed word (`docs/ledger.md`; a public hand-off to LEARN) |
+| `eval ledger describe [--json]` | the shape of `eval-ledger/1`: every key, every allowed word, the intent grade's two keys (`docs/ledger.md`; a public hand-off to LEARN) |
 | `eval check LEDGER [GUIDE] [--earlier LEDGER] [--plan DOCUMENT ...]` | the FORM of a filled ledger; never whether a score is right. With `--plan`, each row's `item_sha256` is read against the item's own hash there (a difference is a note). Exit 0 complete, 1 a form problem, 3 only notes, 2 unreadable |
 | `eval outcome new DOCUMENT ITEM`, `eval issue new [DOCUMENT] [ITEM]` | the family's blank forms (17.9) |
 | `eval record check FILE` | the form of a filled outcome or issue |
@@ -51,6 +51,27 @@ recorded value is an `Outcome` row beside it, or the measure is listed under the
 EVAL never compares the two. After the work, under HUB's `How to read this`, come the legend: each allowed word and exactly what it
 means, and the rules the scorer applies. The legend is not counted in the two screens.
 
+### The intent grade
+
+For every piece of work (a row for an item that is `acts: true`) the guide lays out, on that same row, four things side by side, each with where
+it came from (as `beside` rows, which are not in the row's hash): `Intent` (the goal the item serves and, where the documents handed in give it, the
+effect or objective behind that goal, in their own words, found through the item's `rests_on`, `under` and `group`; a Strat2Task-style tasking that
+names the task gives its objective), `Request` (the item's own text as planned), `Plan` (how it was to be done, from the plan item's own fields, such
+as its module, role and order, and the limits of its document) and `Output` (the outcome records handed in for it: result, what and evidence, as
+written). Where no document gives the intent, no row pretends: one gap, `no intent was handed in for these rows`, lists the rows; where no outcome
+was handed in, the row is under `Nothing handed in`. The legend states the grade once: `meets intent`, `partly meets intent`, `does not meet
+intent` and `cannot tell`, each with its criteria. **A piece of work can be `done` and still `does not meet intent`, and `done-differently` and
+`meets intent`: the two grades answer different questions.** The intent grade is the floor that always works, also when there is no measure at all;
+standard scoring (the item, measure and objective words, and a measure's target) stays as it was. EVAL does not grade: a person or an agent writes
+`intent` and `intent_why` on the ledger's row, and `eval check` reads only that the word is one of the four and the why is there when required.
+A ledger made before the grade, with no `intent` key, is still valid (a note).
+
+An outcome that itself carries a score from the method that did the work (its `[[values]]`) is laid beside the row as `Scored by the method`, with who
+and what: it is read, never redone and never judged. A text or Markdown file handed in that is no form (no family record, no phase document) is
+carried: it is the owner's text, hashed (a `built_from` row of kind `text`); a line of it that names an ID the guide holds (a row's ID, or the planned
+item's, measure's or objective's own ID) is laid beside that row as `Handed in (not on a form)`, and the rest is counted once, with the file's name,
+in a note under "Not used" (`handed in and not placed`; never a fault, never an error). A binary or oversized file stays unused with its reason.
+
 The scoring words:
 
 | For | Words |
@@ -58,6 +79,7 @@ The scoring words:
 | an item | `done`, `done-differently`, `partly`, `not-done`, `not-applicable`, `unknown` |
 | a measure | `met`, `not-met`, `no-value`, `no-target` |
 | an objective | `met`, `partly-met`, `not-met`, `unknown`: a person's assessment, never an average |
+| the intent of a piece of work | `meets intent`, `partly meets intent`, `does not meet intent`, `cannot tell` (the ledger's `intent`, with `intent_why`) |
 
 ## The cycle
 
@@ -71,4 +93,4 @@ library (`python3 examples/make.py FOLDER`); a test makes them again and compare
 ## More
 
 `docs/ledger.md` (the ledger's shape), `docs/outline.md` (what EVAL is for), `docs/phase-spec.md` (what `phase` does), `docs/contract-17.md` (the phase-document
-contract, from the HUB repository), `docs/notes.md` (every point settled while building), `docs/testing.md` (the tests).
+contract, from the HUB repository), `docs/notes.md` (every point settled while building; "The intent grade" says what it is, what it is not and what is awkward), `docs/testing.md` (the tests).
