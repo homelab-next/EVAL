@@ -312,7 +312,8 @@ class Build:
             mark = {"kind": "lesson", "input": inp.sha256, "id": iid}
             if phasedoc.asks_of(it) == "attention":          # 5.2 H1: read once and listed under `For your attention`; nothing is put up for a decision
                 self.lesson_rows[(inp.sha256, iid)] = {**mark, "effect": "noted", "from": lib, "text": said}
-                self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": None, "mark": mark, "name": inp.name, "change": change_of(it)}
+                self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": None, "mark": mark, "name": inp.name, "change": change_of(it),
+                                                   "concerns": it.get("concerns")}
                 if "asks" not in it:
                     self.assumed.add("asks")
                 continue
@@ -336,7 +337,7 @@ class Build:
                 effect = {"proposed": "proposed", "current": "nothing-to-change", "retired": "rejected"}[note["state"]]
             self.lesson_rows[(inp.sha256, iid)] = {**mark, "effect": effect}
             self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": note["id"] if note else None, "mark": mark, "name": inp.name,
-                                           "change": change_of(it)}
+                                           "change": change_of(it), "concerns": it.get("concerns")}
             if note is not None:
                 self.note_from[note["id"]] = {"concerns": [c for c in it.get("concerns") or [] if isinstance(c, str)], "mark": mark}
         taken = {i.sha256 for i, _, _ in held}
@@ -350,6 +351,26 @@ class Build:
         counts, why, entry = records.counts(rec, about_item, self.loaded)
         under = {"entry": entry["id"], "level": rec["under"]["level"]} if counts and entry is not None else None
         return counts, why, entry, under
+
+    @staticmethod
+    def not_whole(rec):
+        """`the decision is not whole: ` and the first problem `records.problems` found; where that problem quotes a clock time or a path of the
+        hostile record, it is left out (the document may hold neither)."""
+        said = phasedoc._short(records.problems(rec)[0])
+        return "the decision is not whole: " + (said if not phasedoc._leaks([("", said)], None, ()) else "see `eval record check` for what is wrong with it")
+
+    def known_kinds(self):
+        """{ID: kind} of the items of this document so far (rows included) and of the earlier document it carries from."""
+        known = {i["id"]: i["kind"] for i in self.old_items.values()}
+        known.update({rid: info["kind"] for rid, info in self.rows.items()})
+        known.update({i["id"]: i["kind"] for i in self.items.values()})
+        return known
+
+    def kinds_concerned(self, hit, note):
+        """6.1 P1: the kinds of the EXISTING items the lesson names in `concerns` as `eval:<ID>`; failing that, the kind of the note it became."""
+        known = self.known_kinds()
+        named = phasedoc.lesson_concerns({"concerns": hit.get("concerns")}, TOKEN, known)
+        return [known[i] for i in named] if named else ([note["kind"]] if note else [])
 
     def list_mark(self, rec, entry):
         """The `also` row that names the list and the entry a decision counted under."""
@@ -366,7 +387,7 @@ class Build:
             return False
         mark = {"kind": "decision", "input": inp.sha256, "id": rec["id"]}
         note = self.items.get(hit["note"])
-        counts, why, entry, under = self.counted(rec, {"library": TOKEN, "kind": note["kind"] if note else None, "change": hit["change"]})
+        counts, why, entry, under = self.counted(rec, {"library": TOKEN, "kinds": self.kinds_concerned(hit, note), "change": hit["change"]})
         if not counts:
             self.unused.append({"name": inp.name, "why": "counts for nothing: " + why, "fault": False})
             self.read.append({**mark, "effect": "counts-for-nothing"})
@@ -658,7 +679,7 @@ class Build:
                     continue
                 if records.problems(rec):
                     self.unused.append({"name": inp.name, "fault": True,
-                                        "why": "the decision is not whole: `eval record check` says what is wrong with it"})
+                                        "why": self.not_whole(rec)})              # 6.1 P6: no read row, `counts` not asked
                     continue
                 about = rec["about"]
                 if self.lesson_decision(inp, rec):
@@ -668,7 +689,9 @@ class Build:
                     continue
                 mark = {"kind": "decision", "input": inp.sha256, "id": rec["id"]}
                 about_item = self.items.get(about.get("item"))
-                counts, why, entry, under = self.counted(rec, {"library": TOKEN, "kind": about_item["kind"] if about_item else None, "change": None})
+                known = self.known_kinds()
+                counts, why, entry, under = self.counted(rec, {"library": TOKEN, "kinds": [known[about["item"]]] if about.get("item") in known else [],
+                                                               "change": None})
                 if not counts:
                     self.unused.append({"name": inp.name, "why": "counts for nothing: " + why, "fault": False})
                     self.read.append({**mark, "effect": "counts-for-nothing"})
@@ -763,36 +786,35 @@ class Build:
         self.fill_gaps()
 
     def name_same_item(self):
-        """Revision 6: where two or more notes made from lessons (waiting, or applied in this document) concern the same item of this document, each
-        carries a `beside` row `Also about this item` naming the others (ID and text) and the document holds ONE gap for a person. The item a note
-        concerns is the item its lesson names in `concerns` as `eval:<ID>`. EVAL chooses nothing between them, and deciding one decides nothing about
-        the other."""
+        """Revision 6 (6.1 P3, P4): where two or more notes made from lessons (waiting, applied in this document, or applied earlier and still carried)
+        concern the same item of this document, each carries a `beside` row `Also about this item` naming the others (`id`: the other note's ID in this
+        document, `text`: its text, no `input`), made afresh for each document and never carried. The document holds ONE gap for a person while at least
+        one of them still waits; its `items` are the note IDs. The item a note concerns is the item its lesson names in `concerns` as `eval:<ID>`.
+        EVAL chooses nothing between them, and deciding one decides nothing about the other."""
+        for ident, note in list(self.items.items()):             # never carried from the earlier document
+            if any(b.get("label") == L_ALSO for b in note.get("beside") or []):
+                self.items[ident] = {**note, "beside": [b for b in note["beside"] if b.get("label") != L_ALSO]}
         about = {}
         for ident, found in sorted(self.note_from.items()):
             note = self.items.get(ident)
-            if note is None or not (ident in self.proposed or ident in self.also):
+            if note is None:
                 continue
             for entry in found["concerns"]:
                 token, _, target = entry.partition(":")
                 if self.module_of(token) == TOKEN and target in self.items and target != ident:
                     about.setdefault(target, []).append(ident)
                     break
-        named = []
+        named, waiting = [], False
         for target, notes in sorted(about.items()):
             if len(notes) < 2:
                 continue
             for ident in notes:
-                mine = [b for b in self.items[ident].get("beside") or [] if b.get("label") != L_ALSO]
-                for other in (n for n in notes if n != ident):
-                    mine.append({"label": L_ALSO, "text": f"{other}: {self.items[other]['text']}", "input": self.note_from[other]["mark"]["input"],
-                                 "id": self.note_from[other]["mark"]["id"]})
+                mine = list(self.items[ident].get("beside") or [])
+                mine += [{"label": L_ALSO, "id": other, "text": self.items[other]["text"]} for other in notes if other != ident]
                 self.items[ident] = {**self.items[ident], "beside": mine}
             named += notes
-        for ident in self.note_from:                       # a note that is no longer about an item others are about keeps no row of the last time
-            note = self.items.get(ident)
-            if note is not None and ident not in named and any(b.get("label") == L_ALSO for b in note.get("beside") or []):
-                self.items[ident] = {**note, "beside": [b for b in note["beside"] if b.get("label") != L_ALSO]}
-        if named:
+            waiting = waiting or any(self.items[n]["state"] == "proposed" for n in notes)
+        if named and waiting:
             self.gaps.append({"id": "GAP-sameitem", "text": SAME_ITEM, "closes": "a person says which of them are wanted; deciding one does not decide the other",
                               "for": "person", "items": sorted(named)})
 

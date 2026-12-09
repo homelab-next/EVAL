@@ -6,6 +6,7 @@ import unittest
 
 from evallib.spine import phasedoc, records
 from .support import T1, T2, Base, phase, tmp, write
+from .test_revision5 import MEASURE, document
 
 SAME_GAP = "these concern the same item and may not all be wanted"
 
@@ -32,10 +33,10 @@ class Delegation(Base):
         path = write(tmp(self), phasedoc.file_name("learn", T1), text)
         return path, phasedoc.parse(path)[0]["items"]
 
-    def authority(self, issued_by="person:owner", from_level="routine", level="routine", restraint=False, change="add-note", role="loop-manager"):
+    def authority(self, issued_by="person:owner", from_level="routine", level="routine", restraint=False, change="add-note", role="loop-manager", about_kind="row"):
         lines = [f'schema = "{records.ACTIONS}"', f"id = {q(self.LIST)}", f"issued_by = {q(issued_by)}", 'made_at = "2026-12-01T09:00:00Z"',
                  'levels = ["routine", "raised"]', "", "[[action]]", f"id = {q(self.ENTRY)}", 'what = "Accept a lesson that adds a note"',
-                 'decision = "either"', 'library = "eval"', 'about_kind = "row"', f"change = {q(change)}", f"role = {q(role)}",
+                 'decision = "either"', 'library = "eval"', f"about_kind = {q(about_kind)}", f"change = {q(change)}", f"role = {q(role)}",
                  f"from_level = {q(from_level)}", 'tell = "after"', 'checked_by = "hub decide check"', ""]
         if restraint:
             lines += ["[[restraint]]", 'id = "RST-01"', 'what = "No delegate decides anything"', 'library = "*"', "never = true",
@@ -161,7 +162,7 @@ class Delegation(Base):
             other = next(n for n in notes if n is not note)
             also = [b for b in note.get("beside", []) if b["label"] == "Also about this item"]
             self.assertEqual(len(also), 1)
-            self.assertEqual(also[0]["text"], f"{other['id']}: {other['text']}")
+            self.assertEqual(also[0], {"label": "Also about this item", "id": other["id"], "text": other["text"]})      # 6.1 P3: no `input`
         gaps = [g for g in data["gaps"] if g["text"] == SAME_GAP]
         self.assertEqual(len(gaps), 1)
         self.assertEqual((gaps[0]["for"], sorted(gaps[0]["items"])), ("person", sorted(n["id"] for n in notes)))
@@ -186,8 +187,49 @@ class Delegation(Base):
         write(later, phasedoc.file_name("eval", T2), phasedoc.render(data))
         code, last, _ = phase(self, [*c.inputs, lesson, reject, later / phasedoc.file_name("eval", T2)], "2026-12-24T09:00:00Z")
         self.assertEqual(len(last["proposed"]), 1)                                              # still waiting: deciding one did not decide the other
-        self.assertEqual([g for g in last["gaps"] if g["text"] == SAME_GAP], [])
-        self.assertEqual([b for i in last["items"] for b in i.get("beside", []) if b["label"] == "Also about this item"], [])
+        self.assertEqual(len([g for g in last["gaps"] if g["text"] == SAME_GAP]), 1)            # 6.1 P4: the decided row is still carried and one still waits
+        named = {i["id"]: [b for b in i.get("beside", []) if b["label"] == "Also about this item"] for i in last["items"] if i["id"].startswith("ROW-learn-")}
+        self.assertEqual([len(v) for v in named.values()], [1, 1])
+        self.assertTrue(all("input" not in b for v in named.values() for b in v))
+        done = [i for i in last["items"] if i["state"] == "retired" and i["id"].startswith("ROW-learn-")]
+        rejected = self.decision(items[1], "reject", "person:lead", "d-2")
+        final_dir = tmp(self)
+        write(final_dir, phasedoc.file_name("eval", "2026-12-24T09:00:00Z"), phasedoc.render(last))
+        code, end, _ = phase(self, [*c.inputs, lesson, reject, rejected, final_dir / phasedoc.file_name("eval", "2026-12-24T09:00:00Z")], "2026-12-31T09:00:00Z")
+        self.assertEqual((len(done), end["proposed"]), (1, []))
+        self.assertEqual([g for g in end["gaps"] if g["text"] == SAME_GAP], [])                 # nothing waits: no gap
+
+    def test_a_lesson_names_the_kind_of_the_existing_item_and_an_entry_for_another_kind_does_not_allow_it(self):
+        plan, _ = document(self, "plans", [("LIM-0001", "limit", "At most three a week.", MEASURE), ("PLN-0001", "item", "Do it.")])
+        measure = "MEAS-plans-M-01"
+        lesson, items = self.lessons("PRP-0001", concerns=[f"eval:{measure}"])
+        for kind, effect in (("measure-row", "applied"), ("row", "counts-for-nothing")):
+            with self.subTest(kind=kind):
+                listed, marked = self.authority(about_kind=kind)
+                decided = self.decision(items[0], "reject", "model:helper", "d-1", listed)
+                out = tmp(self)
+                from .support import inproc
+                inproc(["phase", plan, lesson, "--case", "C-1", "--made-at", T1, "--out", out])
+                code, data, _ = phase(self, [plan, lesson, listed, marked, decided, out / phasedoc.file_name("eval", T1)], T2)
+                self.assertEqual(self.read_of(data, "d-1")[0]["effect"], effect)
+
+    def test_a_decision_that_is_not_whole_is_unused_with_a_fault_and_has_no_read_row(self):
+        c = self.case()
+        lesson, items = self.lessons("PRP-0001")
+        decided = self.decision(items[0], "reject", "person:lead", "d-1")
+        write(decided.parent, "d-1.toml", decided.read_text(encoding="utf-8").replace('decision = "reject"', 'decision = "maybe"'))
+        code, data, _ = phase(self, [*c.inputs, lesson, decided], T2)
+        self.assertEqual(self.read_of(data, "d-1"), [])
+        self.assertEqual([r["fault"] for r in data["unused"] if r["name"] == "d-1.toml"], [True])
+        self.assertEqual(len(data["proposed"]), 1)
+
+    def test_a_decision_whose_lesson_is_not_handed_in_is_read_as_before(self):
+        c = self.case()
+        lesson, items = self.lessons("PRP-0001")
+        decided = self.decision(items[0], "reject", "model:helper", "d-1")
+        code, data, _ = phase(self, [*c.inputs, decided], T2)
+        self.assertEqual(self.read_of(data, "d-1"), [])
+        self.assertEqual([r["why"] for r in data["unused"] if r["name"] == "d-1.toml"], ["a decision about another module"])
 
     def test_one_lesson_about_an_item_and_two_about_nothing_are_no_gap(self):
         c = self.case()
