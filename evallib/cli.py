@@ -15,7 +15,7 @@ from pathlib import Path
 from . import contract, describe, guide, ledger, reference
 from .spine import inputs, phasedoc, records, registry as registry_module
 from .spine.canon import canonical, dumps
-from .spine.text import is_time, safe_id
+from .spine.text import TOKEN as PLAIN_TOKEN, is_time, safe_id
 
 TOKEN = contract.TOKEN
 COMMANDS = ("describe", "catalogue", "get", "list", "gaps", "phase", "ledger", "check", "outcome", "issue", "record")
@@ -56,6 +56,8 @@ def parser():
     chk = sub.add_parser("check", parents=[common], help="the FORM of a filled ledger; never whether a score is right")
     chk.add_argument("ledger")
     chk.add_argument("guide", nargs="?")
+    chk.add_argument("--plan", action="append", default=[], metavar="DOCUMENT",
+                     help="a phase document that holds the scored items (repeatable): each row's item_sha256 is read against it")
     chk.add_argument("--earlier", help="an earlier version of this ledger: nothing in it may be edited or dropped")
     for name, args in (("outcome", ("document", "item")), ("issue", ("document?", "item?"))):
         grp = sub.add_parser(name, help=f"the {name} form").add_subparsers(dest="verb", parser_class=Parser, required=True)
@@ -77,6 +79,8 @@ def phase_parser():
     ph.add_argument("--made-at")
     ph.add_argument("--out")
     ph.add_argument("--context")
+    ph.add_argument("--rows-from", action="append", default=[], metavar="TOKEN",
+                    help="rows come only from documents of this module (repeatable); a measure is read from every document")
     ph.add_argument("--json", action="store_true", help="print only the data block, as one canonical line")
     return ph
 
@@ -139,7 +143,12 @@ def _phase(args):
         return _stop("--context is a folder that does not exist")
     if args.out and not Path(args.out).is_dir():
         return _stop("--out is a folder that does not exist")
-    data = guide.build(args.inputs, args.case, args.made_at)
+    tokens = []
+    for token in args.rows_from:
+        if not PLAIN_TOKEN.fullmatch(token):
+            return _stop("--rows-from is the token of a module")
+        tokens.append(token)
+    data = guide.build(args.inputs, args.case, args.made_at, tokens)
     text = phasedoc.render(data)
     code = phasedoc.exit_code(data)
     if args.out:
@@ -206,10 +215,10 @@ def _run(args, as_json):
             return _done(full, {"schema": ledger.SCHEMA, "name": name}, name + "\n", as_json)
         return _done(full, {"schema": ledger.SCHEMA, "text": text}, text, as_json)
     if command == "check":
-        for path in (args.ledger, args.guide, args.earlier):
+        for path in (args.ledger, args.guide, args.earlier, *args.plan):
             if path is not None and not Path(path).is_file():
                 return _fail("check", "bad-input", f"there is no file {safe_id(Path(path).name)}", as_json)
-        problems, notes, unreadable = ledger.check_files(args.ledger, args.guide, args.earlier)
+        problems, notes, unreadable = ledger.check_files(args.ledger, args.guide, args.earlier, args.plan)
         if unreadable:
             return _fail("check", "bad-input", unreadable[0], as_json)
         if problems:
@@ -233,6 +242,8 @@ def _run(args, as_json):
                 return _fail(full, "unknown-id", f"the document has no item {safe_id(ident)}", as_json,
                              nearest=[i["id"] for i in data.get("items", []) if isinstance(i.get("id"), str)][:20])
         kw = {"library": data.get("library", ""), "id": item["id"], "sha256": item.get("sha256", "")} if item else {}
+        if item and command == "outcome":
+            kw["acts"] = registry_module.default().acts(data.get("library", ""), item.get("kind")) is not False
         if data is not None:
             kw.update(document=data["sha256"], phase=data.get("library", ""))
         text = records.form(command, **kw)

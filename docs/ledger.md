@@ -5,7 +5,7 @@ reads a filled ledger and works from it, so every key and every word below is a 
 same shape as data (`ledger.shape()` in `evallib/ledger.py` is its one source; `tests/test_ledger.py` holds this page and that data
 equal). A change of the shape is a new schema number, never an edit of this one.
 
-EVAL scores nothing and never says a score is right: `eval check LEDGER [GUIDE] [--earlier LEDGER]` reads the FORM only. A filled
+EVAL scores nothing and never says a score is right: `eval check LEDGER [GUIDE] [--earlier LEDGER] [--plan DOCUMENT ...]` reads the FORM only. A filled
 ledger is a stated record, not a proof.
 
 ## The file
@@ -35,7 +35,8 @@ No other top key is allowed.
 | `kind` | text | no | what the guide's row is: `row` (the default) or `measure-row`; in `[[objective]]` it is left out |
 | `library` | text | no | the library the planned item or measure came from, as the guide says (empty for an unplanned row) |
 | `item` | text | no | the planned item's own ID in that library (`PLN-0001`); the measure's or objective's own ID for a measure row or an objective; empty for an unplanned row |
-| `item_sha256` | text | no | the hash (`sha256`) of the guide row when it was scored: with `guide`, it says what was in front of the scorer; empty for an unplanned row |
+| `item_sha256` | text | no | the hash (`sha256`) of the SCORED ITEM in its own document (the plan step's hash; for a measure the item that carries it, or the record that holds it), never the hash of a guide row; empty for an unplanned row |
+| `row_sha256` | text | no | the hash (`sha256`) of the guide row when it was scored: with `guide`, it says what was in front of the scorer; may be left out, and is then not checked; empty for an unplanned row |
 | `score` | text | yes | one word the guide allows for the row's kind (below); never blank, never a number or a percentage |
 | `reason` | text | no | one line of at most 400 characters; required for `not-applicable`, `done-differently` and `partly` on an item row or a measure row, and for an unplanned row (what was done) |
 | `evidence` | list of text | no | what the score relies on: 64-hex hashes and `name:place` locators, nothing else (no path) |
@@ -53,7 +54,7 @@ The same keys as `[[row]]`, except that there is no `evidence` and there is `rea
 |---|---|---|---|
 | `read` | list of text | yes | the guide's row IDs the scorer read before scoring the objective; not empty; each is a row of the guide or of this ledger |
 
-`row`, `score` are required as in `[[row]]`; `kind`, `library`, `item`, `item_sha256`, `reason`, `key`, `replaces` and `unplanned`
+`row`, `score` are required as in `[[row]]`; `kind`, `library`, `item`, `item_sha256`, `row_sha256`, `reason`, `key`, `replaces` and `unplanned`
 are as in `[[row]]` (`kind` is left out; `reason` is optional for an objective). No other key is allowed.
 
 ## The words each kind of row may carry
@@ -84,8 +85,10 @@ What each word means is in the guide's legend (`WORD-item-done` and the rest) an
 3. A score is one of the words of its kind of row. There is no place for an average, a percentage or a number.
 4. An unplanned row says in one line what was done (`reason`) and carries `unplanned = true`; a row of the guide never does.
 5. An objective lists the rows read before it was scored; it is not worked out from them.
-6. With a guide handed in, `library`, `item` and `item_sha256` are the guide's (a row is never edited); a ledger made from another
-   guide is held against the one handed in and a note says so.
+6. With a guide handed in, `library`, `item`, `item_sha256` and `row_sha256` are the guide's (a row is never edited); a ledger made from
+   another guide is held against the one handed in and a note says so.
+7. With a plan document handed in (`eval check LEDGER GUIDE --plan DOCUMENT`, repeatable), `item_sha256` is read against that item's
+   own hash in it. A difference is a note, `the item reads differently now from when it was scored`: never a form problem.
 
 ## What a guide does with a ledger
 
@@ -93,4 +96,6 @@ Handed a filled ledger beside its next cycle, `eval phase` shows last time's sco
 (`<score>: <reason>`), outside the row's hash, so that a score never moves it. The `beside` row names the ledger's hash and cites the
 ledger's row as `<row>#<key>` where it has a `key` (a correction) and `<row>` otherwise; an objective, which a ledger keeps under
 `[[objective]]`, is cited the same way (the registry's `citable` lists name both). Only the newest scored ledger is used; a row that
-a later row `replaces` is not shown. No key of the ledger changed in revision 3.
+a later row `replaces` is not shown. Revision 3 changed no key of the ledger. Revision 5 (E3) gave `item_sha256` its right meaning, the item's own hash
+(the guide keeps it in the row's `detail`, which holds nothing else), and added `row_sha256` for what `item_sha256` had said: the guide row's hash. A
+ledger of an earlier revision has the guide row's hash in `item_sha256`; with a guide of this revision handed in, `eval check` says so.

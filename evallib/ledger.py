@@ -36,8 +36,11 @@ COMMON = {
                 "(empty for an unplanned row)"},
     "item": {"type": "text", "required": False, "means": "the planned item's own ID in that library (`PLN-0001`); the measure's or "
              "objective's own ID for a measure row or an objective; empty for an unplanned row"},
-    "item_sha256": {"type": "text", "required": False, "means": "the hash (`sha256`) of the guide row when it was scored: with `guide`, "
-                    "it says what was in front of the scorer; empty for an unplanned row"},
+    "item_sha256": {"type": "text", "required": False, "means": "the hash (`sha256`) of the SCORED ITEM in its own document (the plan "
+                    "step's hash; for a measure the item that carries it, or the record that holds it), never the hash of a guide row; "
+                    "empty for an unplanned row"},
+    "row_sha256": {"type": "text", "required": False, "means": "the hash (`sha256`) of the guide row when it was scored: with `guide`, "
+                   "it says what was in front of the scorer; may be left out, is then not checked; empty for an unplanned row"},
     "score": {"type": "text", "required": True, "means": "one word the guide allows for the row's kind (see `row_kinds`); never "
               "blank, never a number or a percentage"},
     "reason": {"type": "text", "required": False, "means": "one line of at most 400 characters; required for `not-applicable`, "
@@ -54,8 +57,8 @@ ROW_ONLY = {"evidence": {"type": "list of text", "required": False,
 OBJECTIVE_ONLY = {"read": {"type": "list of text", "required": True,
                            "means": "the guide's row IDs the scorer read before scoring the objective; not empty; each is a row of "
                                     "the guide or of this ledger"}}
-ROW_KEYS = {"row", "kind", "library", "item", "item_sha256", "score", "reason", "evidence", "key", "replaces", "unplanned"}
-OBJECTIVE_KEYS = {"row", "kind", "library", "item", "item_sha256", "score", "reason", "read", "key", "replaces", "unplanned"}
+ROW_KEYS = {"row", "kind", "library", "item", "item_sha256", "row_sha256", "score", "reason", "evidence", "key", "replaces", "unplanned"}
+OBJECTIVE_KEYS = {"row", "kind", "library", "item", "item_sha256", "row_sha256", "score", "reason", "read", "key", "replaces", "unplanned"}
 TOP_KEYS = set(TOP)
 NEEDS_REASON = ("not-applicable", "done-differently", "partly")
 SCORED = {"row": "item", "measure-row": "measure", "objective": "objective"}
@@ -118,8 +121,9 @@ def shape():
 
 
 def guide_rows(data):
-    """The rows of a guide that a ledger must score: [{row, kind, library, item, item_sha256}], in the guide's order. A retired
-    row is not one."""
+    """The rows of a guide that a ledger must score: [{row, kind, library, item, item_sha256, row_sha256}], in the guide's order. A retired
+    row is not one. `item_sha256` is the scored item's own hash, which the guide keeps in the row's `detail` (empty where the guide
+    holds none); `row_sha256` is the guide row's."""
     out = []
     for item in data.get("items", []):
         if item.get("kind") in SCORED and item.get("state") == "current":
@@ -127,7 +131,8 @@ def guide_rows(data):
             rest = item.get("rests_on") or [{}]
             out.append({"row": item["id"], "kind": item["kind"], "library": parts[1] if len(parts) > 2 else "",
                         "item": rest[0].get("id", "") if item["kind"] == "row" else (parts[2] if len(parts) > 2 else ""),
-                        "item_sha256": item["sha256"]})
+                        "item_sha256": item["detail"] if isinstance(item.get("detail"), str) and HEX.fullmatch(item["detail"]) else "",
+                        "row_sha256": item["sha256"]})
     return out
 
 
@@ -153,14 +158,15 @@ def blank(data, made_at=None):
         head = [f"[[{'objective' if objective else 'row'}]]", f"row = {_s(r['row'])}"]
         if not objective:
             head.append(f"kind = {_s(r['kind'])}")
-        head += [f"library = {_s(r['library'])}", f"item = {_s(r['item'])}", f"item_sha256 = {_s(r['item_sha256'])}", 'score = ""',
+        head += [f"library = {_s(r['library'])}", f"item = {_s(r['item'])}", f"item_sha256 = {_s(r['item_sha256'])}",
+                 f"row_sha256 = {_s(r['row_sha256'])}", 'score = ""',
                  'reason = ""   # one line, if you wish' if objective else 'reason = ""   # one line; required for ' + ", ".join(NEEDS_REASON),
                  "read = []   # the ROW ids you read before scoring this objective" if objective
                  else "evidence = []   # hashes and name:place locators only"]
         out += ["", *head]
     out += ["", "# A row that no plan asked for is added like this, marked unplanned. It is a record, not a fault:",
             "# [[row]]", '# row = "UNPLANNED-1"', '# kind = "row"', "# unplanned = true", '# library = ""', '# item = ""',
-            '# item_sha256 = ""', '# score = "done"', '# reason = "what was done"', "# evidence = []",
+            '# item_sha256 = ""', '# row_sha256 = ""', '# score = "done"', '# reason = "what was done"', "# evidence = []",
             "", "# A correction is a new row that names the old one, never an edit:",
             "# [[row]]", '# row = "<the same row id>"', '# key = "<a new, unique key>"', '# replaces = "<the key of the row it replaces>"']
     return "\n".join(out) + "\n"
@@ -183,9 +189,14 @@ def _rows(ledger):
     return rows
 
 
-def check(ledger, guide=None, earlier=None):
+def kind_of(entry, table):
+    return "objective" if table == "objective" else entry.get("kind", "row")
+
+
+def check(ledger, guide=None, earlier=None, plan=None):
     """(problems, notes) of a parsed ledger (a table). `guide`: the guide's data, for completeness. `earlier`: an earlier version of
-    this same ledger (a table), to show that nothing was edited or dropped. Form only."""
+    this same ledger (a table), to show that nothing was edited or dropped. `plan`: {("item" or "measure", library, ID): the item's `sha256`} of the plan documents handed in:
+    a row scored against another wording than the plan's now is a note, never a problem. Form only."""
     problems, notes = [], []
     if not isinstance(ledger, dict):
         return ["the ledger is not a table"], notes
@@ -246,7 +257,7 @@ def check(ledger, guide=None, earlier=None):
             read = entry.get("read")
             if not (isinstance(read, list) and read and all(isinstance(r, str) for r in read)):
                 problems.append(f"{label}: an objective lists the rows read: read = [\"ROW-...\"]")
-        for field in ("library", "item", "item_sha256"):
+        for field in ("library", "item", "item_sha256", "row_sha256"):
             if field in entry and not isinstance(entry[field], str):
                 problems.append(f"{label}: {field} is a text")
     # a correction names the old row, in this ledger
@@ -301,13 +312,20 @@ def check(ledger, guide=None, earlier=None):
             for field in ("library", "item"):
                 if entry.get(field) != row[field]:
                     problems.append(f"row {ident}: {field} is {row[field]!r} in the guide: a row is never edited")
-            if entry.get("item_sha256") != row["item_sha256"]:
-                if same:
-                    problems.append(f"row {ident}: item_sha256 is not the guide's: a row is never edited")
-                else:
-                    notes.append(f"row {ident}: written against another wording than the guide's")
+            for field, label_ in (("row_sha256", "the guide row"), ("item_sha256", "the scored item")):
+                if row[field] and (field in entry or field == "item_sha256") and entry.get(field) != row[field]:
+                    if same:
+                        problems.append(f"row {ident}: {field} is not {label_}'s in the guide: a row is never edited")
+                    else:
+                        notes.append(f"row {ident}: written against another wording than the guide's")
             if table == "row" and entry.get("kind", "row") != row["kind"]:
                 problems.append(f"row {ident}: kind is {row['kind']} in the guide")
+    # against the plan documents handed in: the scored item's own hash
+    for table, entry in rows:
+        names = (entry.get("library"), entry.get("item"))
+        held = (plan or {}).get(("measure" if kind_of(entry, table) == "measure-row" else "item", *names)) if all(isinstance(n, str) for n in names) else None
+        if held and entry.get("item_sha256") and entry["item_sha256"] != held and entry.get("unplanned") is not True:
+            notes.append(f"row {entry.get('row')}: the item reads differently now from when it was scored")
     # nothing edited or dropped since an earlier version of this ledger
     if earlier is not None:
         if not isinstance(earlier, dict):
@@ -324,12 +342,28 @@ def check(ledger, guide=None, earlier=None):
     return problems, notes
 
 
-def check_files(ledger_path, guide_path=None, earlier_path=None):
+def plan_hashes(data, found):
+    """Add to `found` the own hash of each item of a plan document, and of each item that carries a measure, by library and ID."""
+    lib = data.get("library")
+    for item in data.get("items", []):
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("sha256"), str):
+            found[("item", lib, item["id"])] = item["sha256"]
+            if isinstance(item.get("measure"), dict) and isinstance(item["measure"].get("id"), str):
+                found[("measure", lib, item["measure"]["id"])] = item["sha256"]
+
+
+def check_files(ledger_path, guide_path=None, earlier_path=None, plan_paths=()):
     """(problems, notes, unreadable): files read as hostile input. `unreadable` lists what could not be read (exit 2)."""
     ledger, notes = records.read(Path(ledger_path))
     if ledger is None:
         return [], [], [f"the ledger cannot be read: {notes[0]}"]
     guide = early = None
+    plan = {}
+    for path in plan_paths:
+        data, _ = phasedoc.parse(path)
+        if data is None or data.get("sha256") != phasedoc.data_hash(data):
+            return [], [], ["a plan document cannot be read as a phase-document/1 whose hash recomputes"]
+        plan_hashes(data, plan)
     if guide_path is not None:
         data, _ = phasedoc.parse(guide_path)
         if data is None or data.get("library") != "eval":
@@ -341,5 +375,5 @@ def check_files(ledger_path, guide_path=None, earlier_path=None):
         early, enotes = records.read(Path(earlier_path))
         if early is None:
             return [], [], [f"the earlier ledger cannot be read: {enotes[0]}"]
-    problems, notes = check(ledger, guide, early)
+    problems, notes = check(ledger, guide, early, plan)
     return problems, notes, []
