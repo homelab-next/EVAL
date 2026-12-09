@@ -44,7 +44,7 @@ TOOLS = (("describe", "describe"), ("phase", "phase"), ("check_ledger", "check")
 SAME = {
     "row": "the same while it concerns the same item of the same library: the ID is the library and the item's ID; the hash moves "
            "only when the plan's wording of the item moves (the item's own hash is kept in its detail, for the ledger; what was handed in for it, and last time's score, are its `beside` rows, "
-           "and its lane is where it is listed; neither is in the hash; the intent grade's four things, Intent, Request, Plan and Output, are `beside` rows of the row too); a measure on an item of any kind is a measure-row; the change names the plan's item",
+           "and its lane is where it is listed; neither is in the hash; the intent grade's Intent and Plan are `beside` rows of the row too; its request is the row's own cell and its output is its Outcome and Evidence); a measure on an item of any kind is a measure-row; the change names the plan's item",
     "measure-row": "the same while it concerns the same measure ID of a Strat2Task-style document or of a measure an item carries; "
                    "carries that measure; a value recorded for it is a `beside` row",
     "objective": "the same while it concerns the same objective ID of a Strat2Task-style document",

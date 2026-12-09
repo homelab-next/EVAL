@@ -45,6 +45,7 @@ TEXTS = [
 ]
 EXTRA = [("LIM-0001", "limit", "At most three accounts are moved in one week."),
          ("LIM-0002", "limit", "No account is removed on a Friday."),
+         ("LIM-0003", "limit", "PLN-0005 waits until PLN-0002 is done."),
          ("CRT-0001", "criteria", "Every system has a claimed owner and a weekly check.")]       # limits and a goal-like item: no row for them
 REWORDED = "Remove accounts that nobody claims, after the owner has been asked twice."
 

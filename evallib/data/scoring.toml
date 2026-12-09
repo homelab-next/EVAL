@@ -135,3 +135,7 @@ text = "partly meets intent, does not meet intent and cannot tell need one line 
 [[rule]]
 id = "RULE-11"
 text = "A score a method gave its own work is laid beside the row as Scored by the method: it is read, never redone, and it is no intent grade."
+
+[[rule]]
+id = "RULE-12"
+text = "The four things to hold side by side are the Intent beside the row, the request (the row's own words), the Plan beside the row, and the output (Outcome and Evidence beside the row)."

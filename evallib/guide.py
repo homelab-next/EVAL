@@ -40,11 +40,12 @@ LANE_PLAN = "Already done by record"
 PLAN_RECORD = "Plan's record"
 LANE_NOVALUE = "No value recorded"
 LANES = (None, LANE_PLAN, LANE_NONE, LANE_NOVALUE)         # the order rows are listed in a group: something handed in, done by record, nothing
-L_INTENT, L_REQUEST, L_PLAN, L_OUTPUT = "Intent", "Request", "Plan", "Output"          # the four things of the intent grade, beside a piece of work
+L_INTENT, L_PLAN = "Intent", "Plan"          # beside a piece of work: the request is its own cell, the output is its Outcome and Evidence
+LIMITS_GROUP = "Limits of the plan that bear on every row"
 L_METHOD, L_TEXT = "Scored by the method", "Handed in (not on a form)"
 HANDED_IN = ("Outcome", "Evidence", "Issue", L_TEXT)          # what was handed in about a piece of work (the other labels are the plan's, or a score)
-RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2, L_INTENT: 3, L_REQUEST: 4, L_PLAN: 5,
-        L_OUTPUT: 6, L_METHOD: 7, L_TEXT: 8}      # the order of the rows beside an item (an Evidence row follows its Outcome)
+RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2, L_INTENT: 3, L_PLAN: 4,
+        L_METHOD: 5, L_TEXT: 6}      # the order of the rows beside an item (an Evidence row follows its Outcome)
 INTENT_KINDS = ("goal", "effect", "objective", "criteria")      # the kinds of item that say what work is for (none of them is work)
 INTENT_DEPTH = 8                    # how far up through rests_on, under and group the intent is followed
 NO_INTENT = "no intent was handed in for these rows"
@@ -124,6 +125,15 @@ def valid_measure(measure):
         else {k: measure[k] for k in sorted(keys)}
 
 
+def limit_names(limit):
+    """The IDs a limit names: in its text (as whole tokens), its `concerns`, its `under` and what it `rests_on`."""
+    names = set(re.findall(r"[A-Za-z0-9][A-Za-z0-9._:@-]*[A-Za-z0-9]|[A-Za-z0-9]", str(limit.get("text") or "")))
+    names |= {n for n in [*(limit.get("concerns") or []), *(limit.get("under") or [])] if isinstance(n, str)}
+    names |= {r.get("id") for r in limit.get("rests_on") or [] if isinstance(r, dict) and isinstance(r.get("id"), str)}
+    names.discard(limit.get("id"))
+    return names
+
+
 def fit(text):
     """One line that fits a text of a row (400 characters): a longer one keeps its beginning and says how many characters are left out; the
     whole of it stays in the input the row names."""
@@ -184,6 +194,7 @@ class Build:
         self.unused = list(self.loaded.unused())
         self.cause, self.items, self.gaps, self.assumptions, self.read = {}, {}, [], [], []
         self.old_input = self.old = None
+        self.every_row = {}       # (module, limit ID, text) -> the input: the limits that name no piece of work, said once
         self.plan = {}            # (library, item id) -> (item, input, doc data)
         self.older = {}           # library -> [(input, data)] older documents of that library
         self.libs = {}            # library -> input of the newest document
@@ -375,9 +386,10 @@ class Build:
 
     # ---- the intent grade: for a piece of work, the four things side by side (each a `beside` row, naming the input it came from)
     def lay_intent(self):
-        """Beside each piece of work: its Request (the plan's own words), the Intent it serves where the documents handed in give it (the
+        """Beside each piece of work: the Intent it serves where the documents handed in give it (the
         goal, and the effect or objective behind it, followed through `rests_on`, `under` and `group`), the Plan (the plan item's own
-        fields, and the limits of its document) and, from the outcomes (see `read_outcomes`), the Output. Where nothing gives the intent
+        fields, and the limits that name it; limits that name no item are legend rules, said once). The request is the row's own cell and
+        the output is its Outcome and Evidence (see `read_outcomes`). Where nothing gives the intent
         there is no row: a gap says so (17.12.36). Nothing is judged; EVAL does not grade."""
         held = {i.sha256: (i, i.value) for i in self.loaded._all() if i.kind == "document" and i.sha256}
         tasks = {}
@@ -390,7 +402,6 @@ class Build:
                 continue
             lib, iid = info["lib"], info["iid"]
             item, inp, data = self.plan[(lib, iid)]
-            self.lay(rid, L_REQUEST, fit(info["text"]), inp, iid)
             for number, (inp_, rest, it) in enumerate(self.intents(item, data, inp, held)):
                 module = self.module_of(rest.get("library")) or str(rest.get("library"))
                 self.lay(rid, L_INTENT, fit(f"{it['kind']} {it['id']} ({module}): {it['text']}"), inp_, it["id"], number)
@@ -404,9 +415,21 @@ class Build:
                 parts.append("concerns " + ", ".join(item["concerns"]))
             if parts:
                 self.lay(rid, L_PLAN, fit(", ".join(parts)), inp, iid, 0)
-            for number, limit in enumerate(i for i in data.get("items", []) if isinstance(i, dict) and i.get("kind") == "limit"
-                                           and i.get("state") == "current" and isinstance(i.get("id"), str)):
-                self.lay(rid, L_PLAN, fit(f"limit {limit['id']}: {limit.get('text')}"), inp, limit["id"], 1 + number)
+            for number, limit in enumerate(self.limits(data)):
+                if iid in limit_names(limit):
+                    self.lay(rid, L_PLAN, fit(f"limit {limit['id']}: {limit.get('text')}"), inp, limit["id"], 1 + number)
+        self.every_row = {}
+        for inp, data in {i.sha256: (i, d) for (i, d) in ((p[1], p[2]) for p in self.plan.values())}.values():
+            names = {iid for (lib, iid), (_, p, _) in self.plan.items() if p.sha256 == inp.sha256 and self.rows.get(row_id(lib, iid))}
+            for limit in self.limits(data):
+                if not (limit_names(limit) & names):
+                    module = self.module_of(data.get("library")) or str(data.get("library"))
+                    self.every_row[(module, limit["id"], str(limit.get("text")))] = inp
+
+    @staticmethod
+    def limits(data):
+        return [i for i in data.get("items", []) if isinstance(i, dict) and i.get("kind") == "limit" and i.get("state") == "current"
+                and isinstance(i.get("id"), str)]
 
     def intents(self, item, data, inp, held):
         """[(the input, its data, the item)] of the items that say what a piece of work is for, nearest first: a current item of a kind in
@@ -518,13 +541,9 @@ class Build:
             said = rec["result"] + ("" if same else f" (written against: {was})" if was else ", reworded since")
             if rec.get("what"):
                 said += f": {rec['what']}"
-            output = fit(f"{rec['result']}" + (f": {rec['what']}" if rec.get("what") else "") + "; evidence: "
-                         + (", ".join(str(e) for e in rec.get("evidence", [])) or "none")
-                         + ("" if same else f" (written against: {was})" if was else " (reworded since)"))
             for rid in rows:
                 self.lay(rid, "Outcome", said, inp, rec.get("id"), 0)
                 self.lay(rid, "Evidence", _evidence_text(rec.get("evidence", [])), inp, rec.get("id"), 1)
-                self.lay(rid, L_OUTPUT, output, inp, rec.get("id"), 0)
                 for number, value in enumerate(rec.get("values", [])):       # a score the method gave its own work: laid beside, never redone
                     self.lay(rid, L_METHOD, fit(f"by {rec['by']}: measure {value.get('measure')} is {value.get('value')}"
                                                 + (f" {value['unit']}" if value.get("unit") else "")
@@ -597,6 +616,8 @@ class Build:
                 if (r.get("key") or r["row"]) in replaced or r["row"] not in self.rows or not str(r.get("score", "")).strip():
                     continue
                 said = str(r["score"]) + (f": {r['reason']}" if r.get("reason") else "")
+                if isinstance(r.get("intent"), str) and r["intent"].strip():
+                    said += f"; intent {r['intent']}" + (f": {r['intent_why']}" if r.get("intent_why") else "")
                 was = next((i for i in self.old_items.values() if i["id"] == r["row"] and i.get("sha256") == (r.get("row_sha256") or r.get("item_sha256"))), None)
                 if was and was.get("text") != self.rows[r["row"]]["text"]:
                     said += " (reworded since)"
@@ -680,6 +701,13 @@ class Build:
                 self.items[ident] = phasedoc.new_item(ident, "word", means, group=f"{kind} words", legend=True)
         for ident, text in scoring.RULES:
             self.items[ident] = phasedoc.new_item(ident, "rule", text, group="rules", legend=True)
+        for number, key in enumerate(sorted(self.every_row), len(scoring.RULES) + 1):       # limits that name no item: said once, never per row
+            ident = f"RULE-{min(number, 99):02d}"
+            module, lid, text = key
+            said = f"limit {lid} of the {module} plan: {text}"
+            if ident in self.items:      # more than the 99 the registry's shape allows: the rest are said in the last block
+                said = self.items[ident]["text"] + f"; {said}"
+            self.items[ident] = phasedoc.new_item(ident, "rule", said, group=LIMITS_GROUP, legend=True)
         for rid, info in sorted(self.rows.items()):
             group = {"row": f"From {info['lib']}", "measure-row": f"{info['lib']} measures",
                      "objective": f"{info['lib']} objectives"}[info["kind"]]
@@ -692,7 +720,7 @@ class Build:
         # not handed in again is not taken back: an earlier item that nothing made this time is kept as it was
         kept_rows = 0
         for ident, old in sorted(self.old_items.items()):
-            if ident not in self.items:
+            if ident not in self.items and old.get("group") != LIMITS_GROUP:
                 self.items[ident] = old if old["kind"] in KIND_ORDER else {**old, "state": "retired"}   # an item no longer made is retired
                 if old["kind"] in ("row", "measure-row", "objective") and old["state"] == "current":
                     kept_rows += 1

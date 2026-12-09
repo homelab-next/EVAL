@@ -62,14 +62,14 @@ class Content(unittest.TestCase):
     def test_the_ten_item_guide_fits_two_screens_with_the_legend_not_counted(self):
         text = (ONE / "EVAL_20261210T090000Z.md").read_text(encoding="utf-8")
         self.assertGreater(phasedoc.screen_lines(text), 0)                     # reported by the checker; over 80 is a note, never a cut
-        self.assertEqual(phasedoc.legend_lines(text), 66)                      # printed after the work, never counted
+        self.assertEqual(phasedoc.legend_lines(text), 76)                      # printed after the work, never counted
 
     def test_the_lengths_are_reported_never_cut_to(self):
-        """Sections 1 to 5 are 123 and 126 lines (they were 91 in both before the intent grade; four screens by the checker's count instead of three: a note);
+        """Sections 1 to 5 are 103 and 114 lines (they were 123 and 126 while a row said its request and its output again, and 91 before the intent grade; three screens by the checker's count: a note);
         every row and measure is still marked."""
-        for cycle, name, lines in ((ONE, "EVAL_20261210T090000Z.md", 123), (TWO, "EVAL_20261217T090000Z.md", 126)):
+        for cycle, name, lines in ((ONE, "EVAL_20261210T090000Z.md", 103), (TWO, "EVAL_20261217T090000Z.md", 114)):
             text = (cycle / name).read_text(encoding="utf-8")
-            self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (lines, 4))
+            self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (lines, 3))
             data = phasedoc.parse(cycle / name)[0]
             for item in data["items"]:
                 if item["kind"] in ("row", "measure-row", "objective"):
@@ -80,7 +80,7 @@ class Content(unittest.TestCase):
         self.assertFalse(self.kinds(self.two, "before"))                       # last time's score is a `beside` row, not an item
         self.assertEqual(sum(len(self.last_time(self.two, i["id"])) for i in self.two["items"]), 14)
         self.assertGreater(phasedoc.screen_lines(text), 0)
-        self.assertEqual(phasedoc.legend_lines(text), 66)
+        self.assertEqual(phasedoc.legend_lines(text), 76)
 
     def test_the_filled_ledger_is_complete_and_the_blank_one_is_not(self):
         self.assertEqual(inproc(["check", ONE / "ledger-filled.toml", ONE / "EVAL_20261210T090000Z.md"])[0], 0)
@@ -93,7 +93,8 @@ class Content(unittest.TestCase):
         found = self.handed(self.two, "ROW-plans-PLN-0003")
         self.assertEqual(found[0], "Outcome: done-differently (written against: Remove accounts that nobody claims.): Disabled first, not removed.")
         self.assertEqual([r["text"] for r in self.last_time(self.two, "ROW-plans-PLN-0003")],
-                         ["done-differently: Disabled first, not removed. (reworded since)"])
+                         ["done-differently: Disabled first, not removed.; intent meets intent: Accounts that nobody claims can no longer be used, which is "
+                          "what the goal asks. (reworded since)"])
         self.assertEqual(self.two["revised_from"]["name"], "EVAL_20261210T090000Z.md")
         self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in self.two["changes"]],
                          [("ROW-plans-PLN-0003", "changed", "upstream-item")])       # what was handed in changes no item
@@ -116,7 +117,7 @@ class Content(unittest.TestCase):
             self.assertEqual(item, kept)                                             # the same item, but for what is beside it
         rows = [i for i in new.values() if i["kind"] in ("row", "measure-row", "objective")]
         self.assertEqual(sum(old[i["id"]]["sha256"] == i["sha256"] for i in rows), 13)         # of 14: every row but the reworded one
-        self.assertEqual(sum(old[k]["sha256"] == new[k]["sha256"] for k in new), 42)           # of 43 items, the legend included
+        self.assertEqual(sum(old[k]["sha256"] == new[k]["sha256"] for k in new), 45)           # of 46 items, the legend included
         gained = [k for k in new if new[k].get("beside") != old[k].get("beside")]
         self.assertEqual(len(gained), 14)                                            # all of the rows have something new beside them
     def test_each_cycle_ships_a_filled_ledger_the_check_accepts(self):

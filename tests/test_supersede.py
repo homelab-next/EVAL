@@ -54,7 +54,7 @@ class Supersede(Base):
         self.assertEqual(code, 0)
         row = next(i for i in data["items"] if i["id"] == "ROW-notes-NOTE-002")
         self.assertEqual([(r["label"], r["text"]) for r in row["beside"] if r["label"] in ("Outcome", "Evidence", "Output")],
-                         [("Outcome", "done: Sent."), ("Evidence", "none named"), ("Output", "done: Sent.; evidence: none")])
+                         [("Outcome", "done: Sent."), ("Evidence", "none named")])
         self.assertEqual(row["rests_on"], [{"input": self.new["sha256"], "id": "NOTE-002"}])
         self.assertFalse([g for g in data["gaps"] if GAP in g["text"]])
         self.assertNotIn("ROW-notes-NOTE-001", [i["id"] for i in data["items"]])            # the plan no longer holds it: no row

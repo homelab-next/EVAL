@@ -11,6 +11,7 @@ from evallib.spine import inputs, phasedoc
 from .support import EXAMPLES, T1, Base, fill_ledger, inproc, phase, tmp, write
 
 GOAL = "GOAL-LOE-0001-O-01"
+LIMITS = "Limits of the plan that bear on every row"
 WORDS = ("meets intent", "partly meets intent", "does not meet intent", "cannot tell")
 CHECK = ("Outcome", "Evidence", "Issue")
 
@@ -45,15 +46,21 @@ def plan_resting_on(case, goal, limits=("At most three in a week.",), shown=None
     return write(case.dir, "PLANS_20261201T090000Z.md", phasedoc.render(new)), new
 
 
-class Request(Base):
-    def test_every_piece_of_work_has_its_request_and_the_plans_limits_beside_it(self):
+class NoRepeat(Base):
+    def test_a_row_never_says_its_own_words_or_its_outcome_twice(self):
+        """The row's own cell IS the request, and Outcome and Evidence ARE the output: no `Request` and no `Output` entry."""
         c = self.case()
-        code, data, text = phase(self, c.inputs)
-        for n in range(1, 11):
-            item = row(data, n)
-            self.assertEqual(labels(item, "Request"), [("Request", c.texts[n - 1])])
-            self.assertEqual(item["beside"][[r["label"] for r in item["beside"]].index("Request")]["id"], f"PLN-{n:04d}")
-        self.assertEqual([r for r in data["items"] if r["kind"] == "measure-row"], [])
+        c.outcome(4, "partly", what="Three of five.", evidence=["ticket:approver-list"])
+        data = phase(self, c.inputs)[1]
+        for item in data["items"]:
+            if item["kind"] == "row":
+                self.assertFalse(labels(item, "Request", "Output"), item["id"])
+        self.assertEqual(labels(row(data, 4), "Outcome", "Evidence"),
+                         [("Outcome", "partly: Three of five."), ("Evidence", "ticket:approver-list")])
+        for item in data["items"]:       # nothing is said twice on one row, by any entry
+            said = [r["text"] for r in item.get("beside", [])]
+            self.assertEqual(len(said), len(set(said)), item["id"])
+            self.assertNotIn(item["text"], said)
 
     def test_the_hash_of_a_row_is_the_same_with_and_without_the_four_things(self):
         c = self.case()
@@ -89,26 +96,39 @@ class Intent(Base):
         self.assertEqual((gap["items"], gap["for"]), (["ROW-plans-PLN-0003"], "person"))
         self.assertIn("no intent was handed in for these rows", gap["text"])
 
-    def test_the_plan_is_the_plan_items_own_fields_and_the_limits_of_its_document(self):
-        self.assertEqual(labels(row(self.data, 1), "Plan"),
-                         [("Plan", "module HUNT, role Analyst"), ("Plan", "limit LIM-0001: At most three in a week."),
-                          ("Plan", "limit LIM-0002: None on a Friday.")])
-        self.assertEqual([t for _, t in labels(row(self.data, 3), "Plan")][0], "limit LIM-0001: At most three in a week.")
+    def test_the_plan_beside_a_row_is_about_that_row_and_a_limit_that_names_no_item_is_listed_once(self):
+        self.assertEqual(labels(row(self.data, 1), "Plan"), [("Plan", "module HUNT, role Analyst")])
+        self.assertEqual(labels(row(self.data, 3), "Plan"), [])
+        block = [i for i in self.data["items"] if i.get("group") == LIMITS]
+        self.assertEqual([i["text"] for i in block], ["limit LIM-0001 of the plans plan: At most three in a week.",
+                                                        "limit LIM-0002 of the plans plan: None on a Friday."])
+        self.assertTrue(all(i["kind"] == "rule" and i["legend"] is True and re.fullmatch(r"RULE-\d\d", i["id"]) for i in block))
+        self.assertEqual([i["id"] for i in block], ["RULE-13", "RULE-14"])
+        self.assertEqual(sum(LIMITS in i["text"] for i in self.data["items"] if i["kind"] == "row"), 0)
 
-    def test_the_output_is_the_outcome_as_written_and_none_when_nothing_was_handed_in(self):
+    def test_a_limit_that_names_an_item_is_beside_that_row_only(self):
+        c = self.case()
+        goal_path, goal = goals_document(c)
+        plan, _ = plan_resting_on(c, goal, limits=("At most three in a week.", "PLN-0002 is done on a Monday."))
+        data = phase(self, [plan, goal_path])[1]
+        self.assertEqual(labels(row(data, 2), "Plan"), [("Plan", "limit LIM-0002: PLN-0002 is done on a Monday.")])
+        self.assertEqual(labels(row(data, 1), "Plan"), [])
+        self.assertEqual([i["text"] for i in data["items"] if i.get("group") == LIMITS],
+                         ["limit LIM-0001 of the plans plan: At most three in a week."])
+
+    def test_nothing_handed_in_for_a_row_is_still_nothing_handed_in(self):
         c = self.case()
         c.outcome(4, "partly", what="Three of five.", evidence=["ticket:approver-list"])
         data = phase(self, [*c.inputs])[1]
-        self.assertEqual(labels(row(data, 4), "Output"), [("Output", "partly: Three of five.; evidence: ticket:approver-list")])
-        self.assertEqual(labels(row(data, 9), "Output"), [])
+        self.assertEqual(labels(row(data, 9), "Outcome", "Evidence"), [])
         self.assertEqual(row(data, 9)["lane"], "Nothing handed in")
 
-    def test_the_four_are_in_the_order_intent_request_plan_output(self):
+    def test_the_things_beside_a_row_are_in_the_order_intent_plan(self):
         c = self.case()
         goal_path, goal = goals_document(c)
-        plan, _ = plan_resting_on(c, goal)
+        plan, _ = plan_resting_on(c, goal, limits=("PLN-0001 is done first.",), shown=[{"label": "Module", "text": "HUNT"}])
         data = phase(self, [plan, goal_path])[1]
-        self.assertEqual([r["label"] for r in row(data, 1)["beside"]], ["Intent", "Request", "Plan"])
+        self.assertEqual([r["label"] for r in row(data, 1)["beside"]], ["Intent", "Plan", "Plan"])
 
     def test_a_tasking_names_the_objective_behind_the_task(self):
         c = self.case()
@@ -127,6 +147,10 @@ class Intent(Base):
         for part in ("whether or not it was done as requested", "even if the request was carried out to the letter",
                      "the intent or the output is missing", "some of what the intent asks"):
             self.assertIn(part, said)
+        side = next(i for i in self.data["items"] if i["id"] == "RULE-12")
+        self.assertEqual(side["text"], scoring.RULES[11][1])
+        self.assertIn("the Intent beside the row, the request (the row's own words), the Plan beside the row, and the output "
+                      "(Outcome and Evidence beside the row)", side["text"])
         rule = next(i for i in self.data["items"] if i["id"] == "RULE-08")
         self.assertIn("done and still does not meet intent", rule["text"])
         self.assertIn("done-differently and still meets intent", rule["text"])
@@ -286,8 +310,11 @@ class LedgerIntent(Base):
 class Examples(Base):
     def test_the_examples_show_the_four_things_a_method_score_and_an_off_form_text(self):
         data = phasedoc.parse(EXAMPLES / "cycle1" / "EVAL_20261210T090000Z.md")[0]
-        self.assertEqual([r["label"] for r in row(data, 3)["beside"] if r["label"] in ("Intent", "Request", "Plan", "Output")],
-                         ["Intent", "Request", "Plan", "Plan", "Output"])
+        self.assertEqual([r["label"] for r in row(data, 3)["beside"] if r["label"] in ("Intent", "Request", "Plan", "Output")], ["Intent"])
+        self.assertEqual(labels(row(data, 5), "Plan"), [("Plan", "limit LIM-0003: PLN-0005 waits until PLN-0002 is done.")])
+        every = [i["text"] for i in data["items"] if i.get("group") == LIMITS]
+        self.assertEqual(len(every), 2)
+        self.assertTrue(all("LIM-0003" not in t for t in every))
         self.assertTrue(labels(row(data, 1), "Scored by the method"))
         self.assertEqual(len(labels(row(data, 9), "Handed in (not on a form)")), 1)
         self.assertTrue(any(r["name"] == "notes-from-lead.txt" and not r["fault"] for r in data["unused"]))

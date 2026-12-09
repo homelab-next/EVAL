@@ -96,7 +96,7 @@ class OnlyWork(Base):
     def test_the_example_plan_has_limits_and_a_criteria_item_that_give_no_row(self):
         plan = phasedoc.parse(EXAMPLES / "cycle1" / "PLANS_20261201T090000Z.md")[0]
         guide = phasedoc.parse(EXAMPLES / "cycle1" / "EVAL_20261210T090000Z.md")[0]
-        self.assertEqual([i["kind"] for i in plan["items"]].count("limit"), 2)
+        self.assertEqual([i["kind"] for i in plan["items"]].count("limit"), 3)
         self.assertEqual([i["kind"] for i in plan["items"]].count("criteria"), 1)
         self.assertEqual(len([i for i in guide["items"] if i["kind"] == "row"]), 10)
         self.assertFalse([i for i in guide["items"] if "LIM-" in i["id"] or "CRT-" in i["id"]])
