@@ -23,10 +23,10 @@ python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_
 
 | Command | What it does |
 |---|---|
-| `eval phase [INPUT...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--json]` | the scoring guide, a `phase-document/1` (contract 17.2); `--out` needs `--made-at` and prints the file's NAME; a file is never written over |
+| `eval phase [INPUT...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--rows-from TOKEN ...] [--json]` | the scoring guide, a `phase-document/1` (contract 17.2); `--out` needs `--made-at` and prints the file's NAME; a file is never written over; `--rows-from` (repeatable) says which modules' documents give rows; `--help` prints usage |
 | `eval ledger new GUIDE [--out DIR --made-at TIME]` | the blank ledger of a guide, a TOML form (`eval-ledger/1`) |
 | `eval ledger describe [--json]` | the shape of `eval-ledger/1`: every key, every allowed word (`docs/ledger.md`; a public hand-off to LEARN) |
-| `eval check LEDGER [GUIDE] [--earlier LEDGER]` | the FORM of a filled ledger; never whether a score is right. Exit 0 complete, 1 a form problem, 3 only notes, 2 unreadable |
+| `eval check LEDGER [GUIDE] [--earlier LEDGER] [--plan DOCUMENT ...]` | the FORM of a filled ledger; never whether a score is right. With `--plan`, each row's `item_sha256` is read against the item's own hash there (a difference is a note). Exit 0 complete, 1 a form problem, 3 only notes, 2 unreadable |
 | `eval outcome new DOCUMENT ITEM`, `eval issue new [DOCUMENT] [ITEM]` | the family's blank forms (17.9) |
 | `eval record check FILE` | the form of a filled outcome or issue |
 | `eval describe`, `catalogue`, `get`, `list`, `gaps` | the family surface; EVAL's reference content is its scoring words and rules |
@@ -36,14 +36,14 @@ Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`,
 
 ## What the guide holds
 
-A guide is Markdown for a person first, the exact data last (contract 17.3, revision 4: EVAL's spine, `evallib/spine/`, is HUB's, and
-`eval describe --json` says `part17_revision: 4`). Under "Needs a person" it lists scoring the ledger and every gap a person could
-close. Under "What to do" the rows to score come first, one table for each source, under a heading that names the module (`From plans`):
+A guide is Markdown for a person first, the exact data last (contract 17.3, revision 5 patch 1: EVAL's spine, `evallib/spine/`, is HUB's, and
+`eval describe --json` says `part17_revision: 5` and `part17_patch: 1`). Under "Needs a person" it lists scoring the ledger and every gap a person could
+close. Only work is scored: a row is made for a handed-in item whose kind the registry says `acts: true` (a plan `step`, a `collection`, a hand-written work item, a Strat2Task `task`), never for a limit, a goal, a line, an effect, an objective, a strategy or an authority; a measure on any item still makes a measure row. Where two documents plan one piece of work, `--rows-from plans` takes rows from the plan alone (the guide says which modules gave rows, and records the argument). Under "What to do" the rows to score come first, one table for each source, under a heading that names the module (`From plans`):
 the row's ID and what was planned. The module whose item the row scores is the row's `for` (in the hash), not a shown label. What was
 handed in goes BESIDE the row, as the `beside` rows, printed as one line under the table (`<ID>: Outcome: partly: ...; Evidence: ...;
 Issue: ...; Last time: ...`): the outcome (and, where the item's wording was reworded since, what it was written against), the evidence
 named, the issues logged, last time's score. Within a group the rows with something handed in come first; then the lane
-`Nothing handed in` lists the rows with nothing: such a row has no `beside` row and no line (17.12.36). A plan's own lane
+`Nothing handed in` lists the rows with nothing: such a row has no `beside` row and no line (17.12.36); all of them are named in ONE gap, as are all the measures with no value. Each table's lines are printed directly under that table. A plan's own lane
 `Already done by record` is kept: the row is listed there with the plan's record beside it (`Plan's record`), and the lane is no score. A
 lane is not in the row's hash, nor is `beside`, so a row that gains an outcome or shows last time's score is the same item, byte for byte.
 A measure row carries the measure it concerns and, only where the measure has a target, `Success` in plain words (`at least 5`); its
@@ -63,7 +63,7 @@ The scoring words:
 
 Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score beside it
 (a `Last time` row, cited `<row>` or `<row>#<key>` for a correction; objectives too); a row changes only when the plan's wording (or a
-measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3" and "Following revision 4"). A plan that supersedes an earlier one,
+measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3", "Following revision 4" and "Following revision 5"). A plan that supersedes an earlier one,
 handed in with outcomes written against the earlier one, has each outcome laid beside the new item that rests on the old item, or
 listed under a gap that says the new plan does not carry the item. `examples/` holds two invented cycles made by running the
 library (`python3 examples/make.py FOLDER`); a test makes them again and compares every byte.

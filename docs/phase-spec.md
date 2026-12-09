@@ -13,9 +13,9 @@ honest best effort that states its assumptions and gaps. The module prepares; a 
 | Complete input | the phase documents acted on; an outcome for every item; the measures and targets (a Strat2Task document) |
 | Also takes | issues; its own earlier document; an earlier filled ledger |
 | Draws on | its scoring words and rules (reference content) |
-| Items | `row` (one per planned item), `measure-row` (one per measure, carrying it), `objective`, `word` and `rule` (the legend, `legend: true`) |
+| Items | `row` (one per planned item that is work: its kind has `acts: true` in the registry; a limit, a goal, a line and the like have none), `measure-row` (one per measure, carrying it), `objective`, `word` and `rule` (the legend, `legend: true`) |
 | Same across cycles | a row is the same while it concerns the same item of the same library; its hash moves only when the plan's wording (or its measure) moves, and the change names the cause (the plan's item, or the document that words the measure; `also` where there are several). What was handed in (outcome, evidence, issue, last time's score) is `beside` the row, outside the hash |
 | Recommends | nothing. It lays out and leaves the score blank. |
 | What success looks like | `Success` in `shown`, only for a measure that has a target, in plain words; nothing for a row with no measure |
-| Gaps it states | the rows with nothing handed in for them (one gap); the measures with no target or whose target is in words (one gap); a measure that does not say whether it measures performance or effectiveness; an outcome naming an item no handed-in document holds, or one the superseded plan held and the new plan does not carry. All are for a person, so section 5 only counts them |
+| Gaps it states | the rows with nothing handed in for them (one gap, `items` listing them); the measures with no value (one gap, `items`); the measures with no target or whose target is in words (one gap, `items`); the measures that do not say whether they measure performance or effectiveness (one gap, `items`); an outcome naming an item no handed-in document holds, or one the superseded plan held and the new plan does not carry. All are for a person, so section 5 only counts them |
 | Also | `eval ledger new GUIDE` prints the blank ledger; `eval check LEDGER [GUIDE]` checks form only |

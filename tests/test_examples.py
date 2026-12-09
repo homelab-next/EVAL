@@ -55,7 +55,7 @@ class Content(unittest.TestCase):
         results = [t.split(":")[1].strip() for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"]) if t.startswith("Outcome")]
         self.assertEqual(sorted(results), sorted(["done"] * 4 + ["done-differently", "partly", "not-done", "not-applicable"]))
         none = next(g for g in self.one["gaps"] if g["id"] == "GAP-none")
-        self.assertIn("2 rows: plans-PLN-0009, plans-PLN-0010", none["text"])
+        self.assertEqual(none["items"], ["ROW-plans-PLN-0009", "ROW-plans-PLN-0010"])
         self.assertEqual(sum(t.startswith("Issue") for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"])), 1)
         self.assertTrue(any(g["id"].startswith("GAP-issue-plans-") for g in self.one["gaps"]))
 
@@ -63,6 +63,16 @@ class Content(unittest.TestCase):
         text = (ONE / "EVAL_20261210T090000Z.md").read_text(encoding="utf-8")
         self.assertGreater(phasedoc.screen_lines(text), 0)                     # reported by the checker; over 80 is a note, never a cut
         self.assertEqual(phasedoc.legend_lines(text), 51)                      # printed after the work, never counted
+
+    def test_the_lengths_are_reported_never_cut_to(self):
+        """Sections 1 to 5 are 93 lines in both cycles (three screens by the checker's count: a note); every row and measure is still marked."""
+        for cycle, name in ((ONE, "EVAL_20261210T090000Z.md"), (TWO, "EVAL_20261217T090000Z.md")):
+            text = (cycle / name).read_text(encoding="utf-8")
+            self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (93, 3))
+            data = phasedoc.parse(cycle / name)[0]
+            for item in data["items"]:
+                if item["kind"] in ("row", "measure-row", "objective"):
+                    self.assertIn(item["id"], text)
 
     def test_the_second_cycle_fits_two_screens_too_with_last_times_scores_beside_the_rows(self):
         text = (TWO / "EVAL_20261217T090000Z.md").read_text(encoding="utf-8")

@@ -322,6 +322,66 @@ tests are kept. `describe` says `part17_revision: 4` and no longer lists the kin
 2. A row with only last time's score beside it is in `Nothing handed in`: last time is not this work's input.
 3. A `Plan's record` row names the plan, not the record, because the record may not be handed to EVAL.
 
+## Following revision 5 (patch 1)
+
+HUB's revision 5 and 5.1 of part 17 (`docs/contract-17.md`; `docs/decisions.md` "Revision 4.1", "Revision 5", "Revision 5.1"; "What changed from revision 4 to
+revision 5" in HUB's `adopting.md`; `tests/loop/REPORT.md`, misfits 2, 3, 5 and the end of (e)). Taken again, unchanged but for import paths (there are
+none: the vendored files import each other relatively): `phasedoc.py`, `records.py`, `inputs.py`, `canon.py`, `text.py`, `danger.py`, `registry.py`,
+`data/registry.toml`, and `docs/contract.md` and `docs/contract-17.md`; the equality tests are kept. `describe` says `part17_revision: 5`,
+`part17_patch: 1` and `phase.kinds` as `[{kind, acts}]`, all of EVAL's own kinds `acts: false`, equal to HUB's registry (a test holds it).
+
+- **Only work is scored (E2; misfit 3).** A `row` is made for a handed-in item whose kind is `acts: true` in the registry; not for a limit, a goal, a
+  line, an effect, an objective, a strategy, an authority or a legend item. A `measure-row` is made for every `measure` on any item, whatever its kind
+  (a measure on a limit makes one). An `objective` row is made for each objective of a Strat2Task-style document, as before. A kind the registry does not
+  know (or a library it does not know) is read as `acts: false`, and ONE assumption, `A-kinds`, names the kinds left out. The registry's flags for
+  the modules that are not phase modules yet are HUB's cautious guess and the owner's to correct; EVAL reads them and guesses none.
+- **Two documents, one piece of work.** `--rows-from TOKEN` (repeatable; sorted and recorded in `arguments` as `rows_from`, so a replay needs it): rows
+  come only from documents of those modules. Without it rows come from every handed-in document, and the assumption `A-rows` says which modules gave
+  rows. Measures and objectives come from every document either way. A name that gave no row is a gap. The MCP tool takes `rows_from` too.
+- **The hash is the item's (E3; misfit 2).** In the ledger `item_sha256` is the `sha256` of the scored item in its own document (a plan step's own hash;
+  for a measure, the item that carries it, or the record that holds it; for an objective, the record), and `row_sha256` is the guide row's hash. The guide
+  has no other place for the item's hash than `detail` (a `rests_on` row holds the document's hash and the item's ID, not the item's hash), so a guide row's
+  `detail` holds that one hash, as data for the ledger, never printed (revision 3 had dropped `detail`; this is the one thing it holds now). A row's
+  hash therefore moves also when the plan item moves in a way that leaves its text alone. `eval check` reads `row` and `row_sha256` against the guide
+  (a difference with the same guide is a form problem, with another guide a note, as `item_sha256` was) and, with `--plan DOCUMENT` (repeatable),
+  `item_sha256` against the item in the plan document: a difference is the note `the item reads differently now from when it was scored`, never a form
+  problem. `row_sha256` may be left out of a ledger (a scorer that does not copy it is not refused); `item_sha256` still may not be edited. A ledger of an
+  earlier revision has the guide row's hash in `item_sha256`: against a guide of this revision that is a form problem, and the cause is said.
+- **One gap, many items (E5).** The measures with no value are ONE gap, `no value was recorded for these measures`, with `items`; the rows with nothing
+  handed in are ONE gap, `nothing was handed in for these rows`; the measures with no target and those that do not say what they measure are one gap each
+  too (the earlier texts cut the list at three and said "and N more"). Each row and measure still sits under its lane. The IDs in `items` are the IDs of the
+  guide's own items (`ROW-plans-PLN-0009`, `MEAS-s2t-M-02`), so a reader finds them in the document. Nothing is cut for length: a 100-measure guide
+  prints 100 IDs.
+- **Layout 4.1.** The spine now prints a table's lines directly under that table. In the revision 4 example the line `MEAS-s2t-M-01: Outcome: recorded 4
+  systems` was printed after the next lane's table, after the heading `No value recorded`; now it is under the table of its own lane. A test reads both
+  examples for it.
+- **Help, catalogues, forms (E8, E9).** `eval phase --help` prints usage and exits 0 and makes nothing. A catalogue handed in positionally is `built_from`
+  and `unused` with `fault: false`, as before; the kit rule `a-catalogue-is-an-input` holds. `eval outcome new DOCUMENT ITEM` fills `item`, `document` and a ready
+  `id` (the vendored form does it) and starts with a comment line for an item whose kind has `acts: false` (a limit). A `done-differently` outcome is laid
+  beside its row exactly as written (`done-differently: <what>`); EVAL adds no reading of it (E6 is the planner's).
+- **Lessons (E1).** The kit now asks every module for it, EVAL included, though nothing of it was in the brief: an item of another module's document with `for: eval` is read
+  whatever its state and becomes a `proposed` note of EVAL (kind `row`, the only kind EVAL has for something not scored: it is never current, so never scored),
+  caused by the lesson and listed in `read`. EVAL knows no way to apply a lesson: a person's accept leaves the note waiting, with the decision and the lesson
+  `nothing-to-change` and a `Decision` row beside the note saying `accepted, and this module does not know how to apply it: a person edits the input`; a
+  reject retires the note (cause the decision, `also` the lesson) and it is not proposed again while the lesson's hash is unchanged; a model's or persona's
+  decision counts for nothing. A LEARN document with nothing for EVAL gets one row, `none-for-this-module`.
+- **The example.** The plan holds two limits (`LIM-0001`, `LIM-0002`) and one goal-like item (`CRT-0001`, kind `criteria`; the plan module has no `goal` kind) that give
+  no row: the guide has 10 rows (the same ten steps) where the revision 4 code, handed this plan, would make 13. Rows, measures and objectives together: 14, as
+  before the plan grew. Sections 1 to 5 are 93 lines in both cycles (87 before; the lines grow with the one gap that lists measures, the assumption `A-rows`
+  and the two lines of the new gap); the legend is 51 and not counted. That is three screens by the checker's count: a note, never a reason to cut anything
+  (R12), and nothing was cut. In cycle 2, 34 of the 35 items are byte-identical to cycle 1's (13 of the 14 rows): the reworded step's row is the one that moved.
+
+**What is still awkward in revision 5**
+
+1. **A task and the step that plans it are both work.** A walk with Strat2Task, GOALS, PLANS and EVAL (HUB's `tests/loop`) gives 9 step rows and 6 task rows
+   (15 in all): five of the six tasks are what the steps rest on, so those are counted twice unless the caller says `--rows-from plans`. The sixth task has no step at
+   all, and without `--rows-from plans` it is the one row that says so. EVAL cannot tell a task from its step; `rests_on` (a step rests on `T-01`) would, if the contract read it.
+2. **A row of an earlier guide for something that is not work now.** A guide made by the revision 4 code, handed in again, holds rows for limits; the new code
+   makes none, keeps those rows as they were ("not handed in is not taken back") and says so in `GAP-recheck`, whose words (a document that was not handed
+   in again) are then not quite true. Retiring them would need a cause the checker accepts, and it accepts none for "this kind is not work".
+3. **The item's hash lives in `detail`.** It is the only place, and it is data. A scorer that wants it without the guide must read the plan document.
+4. **`phase.kinds` of EVAL is all `false`** because EVAL's items are rows about work, not work; the rows are listed in the guide so that a person scores them.
+
 ## Where the spec was followed exactly
 
 The scoring words and rules of the outline, section 3 (the rules are seven, with one added: no score is an average or a percentage);

@@ -150,15 +150,15 @@ class Cycles(Base):
         self.assertEqual(row["sha256"], next(i for i in self.first["items"] if i["id"] == ALL[8])["sha256"])   # byte-identical as an item
         self.assertEqual([(r["label"], r["text"]) for r in row["beside"]], [("Outcome", "done: Reported."), ("Evidence", "report:week-3")])
         self.assertEqual(sum(1 for g in data["gaps"] if g["id"] == "GAP-none"), 1)
-        self.assertIn("1 row: plans-PLN-0010", next(g for g in data["gaps"] if g["id"] == "GAP-none")["text"])
+        self.assertEqual(next(g for g in data["gaps"] if g["id"] == "GAP-none")["items"], ["ROW-plans-PLN-0010"])
         self.assertNotIn("Handed in", {r["label"] for r in row["beside"]})                  # the line that said nothing was has gone
 
     def test_an_outcome_with_an_id_is_cited_by_it(self):
-        form = self.c.outcome(9, "done").read_text(encoding="utf-8").replace('# id = ""', 'id = "out-nine"', 1)
-        self.assertIn('id = "out-nine"', form)
+        form = self.c.outcome(9, "done").read_text(encoding="utf-8").replace('id = "out-', 'id = "out-nine-', 1)
+        self.assertRegex(form, 'id = "out-nine-[0-9a-f]{8}"')
         write(self.c.outcomes, "outcome-9.toml", form)
         _, data, _ = self.second()
-        self.assertEqual({r["id"] for r in beside(data, ALL[8], "Outcome")}, {"out-nine"})
+        self.assertEqual({r["id"][:9] for r in beside(data, ALL[8], "Outcome")}, {"out-nine-"})
 
     def test_a_new_issue_is_beside_its_row_and_changes_no_item(self):
         self.c.issue("issue-3.toml", 6, "slow", "The calendar tool was slow.")

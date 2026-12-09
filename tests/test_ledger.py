@@ -132,6 +132,10 @@ class Ledger(unittest.TestCase):
         sha = re.search(rf'row = "{ROW1}".*?item_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
         problems, _ = self.check(self.text.replace(sha, "0" * 64, 1))
         self.says(problems, ROW1, "item_sha256")
+        rsha = re.search(rf'row = "{ROW1}".*?row_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
+        self.assertNotEqual(sha, rsha)                          # the scored item's own hash is not the guide row's (E3)
+        problems, _ = self.check(self.text.replace(rsha, "0" * 64, 1))
+        self.says(problems, ROW1, "row_sha256")
 
     def test_an_unplanned_row_needs_the_mark(self):
         extra = '\n[[row]]\nrow = "EXTRA-1"\nkind = "row"\nlibrary = "plans"\nitem = ""\nitem_sha256 = ""\nscore = "done"\nreason = "x"\nevidence = []\n'
@@ -152,7 +156,8 @@ class Ledger(unittest.TestCase):
     def test_a_row_scored_twice_needs_a_correction_that_names_the_old_one(self):
         again = f'\n[[row]]\nrow = "{ROW1}"\nkind = "row"\nlibrary = "plans"\nitem = "PLN-0001"\n'
         sha = re.search(rf'row = "{ROW1}".*?item_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
-        base = again + f'item_sha256 = "{sha}"\nscore = "partly"\nreason = "corrected"\nevidence = []\n'
+        rsha = re.search(rf'row = "{ROW1}".*?row_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
+        base = again + f'item_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "corrected"\nevidence = []\n'
         problems, _ = self.check(self.text + base)
         self.says(problems, ROW1, "key", "used twice")
         problems, _ = self.check(self.text + base.replace('kind = "row"', 'kind = "row"\nkey = "ROW-1-b"'))
@@ -186,8 +191,9 @@ class Ledger(unittest.TestCase):
         problems, _ = self.check(head + "".join(b for b in found if f'row = "{ROW1}"' not in b), earlier=self.text)
         self.says(problems, ROW1, "never dropped")
         sha = re.search(rf'row = "{ROW1}".*?item_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
+        rsha = re.search(rf'row = "{ROW1}".*?row_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
         fixed = self.text + (f'\n[[row]]\nrow = "{ROW1}"\nkind = "row"\nkey = "fix-1"\nreplaces = "{ROW1}"\nlibrary = "plans"\n'
-                             f'item = "PLN-0001"\nitem_sha256 = "{sha}"\nscore = "partly"\nreason = "less than first said"\nevidence = []\n')
+                             f'item = "PLN-0001"\nitem_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "less than first said"\nevidence = []\n')
         self.assertEqual(self.check(fixed, earlier=self.text), ([], []))
 
     # ---- exit codes
@@ -250,7 +256,7 @@ class Shape(unittest.TestCase):
         for kind in said["row_kinds"].values():
             for word in kind["words"]:
                 self.assertIn(f"`{word}`", self.DOC)
-        for key in ("kind", "key", "row", "item", "item_sha256", "library", "score", "reason", "evidence", "replaces", "unplanned", "read"):
+        for key in ("kind", "key", "row", "item", "item_sha256", "row_sha256", "library", "score", "reason", "evidence", "replaces", "unplanned", "read"):
             self.assertIn(key, said["tables"]["row"] if key != "read" else said["tables"]["objective"])
         for word in (ledger.SCHEMA, "[[row]]", "[[objective]]", "LEARN"):
             self.assertIn(word, self.DOC)

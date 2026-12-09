@@ -13,7 +13,9 @@ RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap"
          "never-overwrites", "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact",
          "every-change-has-a-cause", "outcome-never-edits-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround",
          "a-view-is-not-a-case-document", "checkers-agree", "no-path-machine-or-account", "beside-does-not-edit-an-item",
-         "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly")
+         "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly",
+         "a-lesson-for-this-module-is-proposed-and-a-persons-accept-applies-it", "a-models-decision-about-a-lesson-counts-for-nothing",
+         "a-catalogue-is-an-input", "phase-help-works")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")

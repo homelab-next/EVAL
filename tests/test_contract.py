@@ -69,10 +69,10 @@ def walk(value, path=""):
             yield from walk(inner, f"{path}[]")
 
 
-# Part 17 revision 3 (C4, C1): EVAL's kind `found` is dropped from `describe`, and no item of EVAL holds a `detail` any more
-# (what was handed in is `beside`); revision 4 drops the kind `before` (HUB's registry dropped it). Nothing else may go.
+# Part 17 revision 3 (C4, C1): EVAL's kind `found` is dropped from `describe` (what was handed in is `beside`); revision 4 drops the kind
+# `before` (HUB's registry dropped it). Nothing else may go. (Revision 3 also dropped `detail`; revision 5 E3 brings it back for one thing: the
+# scored item's own hash, which the ledger needs and the guide has no other place for.)
 REVISION_3_DROPPED = {("library-describe/1 describe", "phase.id_shape.found"), ("library-describe/1 describe", "phase.same_thing.found"),
-                      ("phase-document/1 phase", "items[].detail"),
                       ("library-describe/1 describe", "phase.id_shape.before"), ("library-describe/1 describe", "phase.same_thing.before")}
 
 

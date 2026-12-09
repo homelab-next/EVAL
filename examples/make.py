@@ -34,6 +34,9 @@ TEXTS = [
     "Report the weekly counts to the programme lead.",
     "Retire the old paper access list.",
 ]
+EXTRA = [("LIM-0001", "limit", "At most three accounts are moved in one week."),
+         ("LIM-0002", "limit", "No account is removed on a Friday."),
+         ("CRT-0001", "criteria", "Every system has a claimed owner and a weekly check.")]       # limits and a goal-like item: no row for them
 REWORDED = "Remove accounts that nobody claims, after the owner has been asked twice."
 
 
@@ -52,6 +55,7 @@ def must(*argv):
 
 def plan(folder, made_at, texts, revised=None, change=None, decision=None):
     items = [phasedoc.new_item(f"PLN-{n:04d}", "item", text, rests_on=[]) for n, text in enumerate(texts, 1)]
+    items += [phasedoc.new_item(ident, kind, text, rests_on=[]) for ident, kind, text in EXTRA]
     data = {"library": "plans", "version": "0.1.0", "case": "C-EXAMPLE", "made_at": made_at, "items": items,
             "headline": f"{len(items)} planned items, all current.", "built_from": [], "revised_from": None}
     if revised:
@@ -168,11 +172,12 @@ def main(argv):
     led = score(led, "MEAS-s2t-M-03", "no-target")
     led = score(led, "OBJ-s2t-O-01", "partly-met", read=rows[:8] + ["MEAS-s2t-M-01"])
     led = led.rstrip("\n") + (
-        '\n\n[[row]]\nrow = "UNPLANNED-1"\nkind = "row"\nunplanned = true\nlibrary = "plans"\nitem = ""\nitem_sha256 = ""\n'
+        '\n\n[[row]]\nrow = "UNPLANNED-1"\nkind = "row"\nunplanned = true\nlibrary = "plans"\nitem = ""\nitem_sha256 = ""\nrow_sha256 = ""\n'
         'score = "done"\nreason = "The weekly list was also sent to the audit role."\nevidence = ["mail:audit-copy"]\n')
     filled1 = one / "ledger-filled.toml"
     filled1.write_text(led, encoding="utf-8")
-    code, out, err = eval_cli("check", filled1, guide1)
+    code, out, err = eval_cli("check", filled1, guide1, "--plan", plan1)
+    assert not err.strip(), err
     assert code == 0, (out, err)
     # cycle 2: the plan revised (PLN-0003 reworded by a decision), new outcomes, the earlier ledger and guide handed in
     dec = {"schema": "phase-decision/1", "id": "dec-reword",
@@ -223,16 +228,17 @@ def main(argv):
     led2 = score(led2, "MEAS-s2t-M-02", "not-met")
     led2 = score(led2, "MEAS-s2t-M-03", "no-target")
     led2 = score(led2, "OBJ-s2t-O-01", "partly-met", read=rows[:8] + ["MEAS-s2t-M-01"])
+    ident4 = "PLN-0004"
     sha4 = next(i["sha256"] for i in phasedoc.parse(two / "EVAL_20261217T090000Z.md")[0]["items"] if i["id"] == rows[3])
     led2 = led2.rstrip("\n") + (
-        '\n\n[[row]]\nrow = "UNPLANNED-1"\nkind = "row"\nunplanned = true\nlibrary = "plans"\nitem = ""\nitem_sha256 = ""\n'
+        '\n\n[[row]]\nrow = "UNPLANNED-1"\nkind = "row"\nunplanned = true\nlibrary = "plans"\nitem = ""\nitem_sha256 = ""\nrow_sha256 = ""\n'
         'score = "done"\nreason = "The weekly list was also sent to the audit role."\nevidence = ["mail:audit-copy"]\n'
         f'\n[[row]]\nrow = "{rows[3]}"\nkind = "row"\nkey = "{rows[3]}-b"\nreplaces = "{rows[3]}"\nlibrary = "plans"\nitem = "PLN-0004"\n'
-        f'item_sha256 = "{sha4}"\nscore = "done"\nreason = "The fifth approver was confirmed after the first scoring."\n'
+        f'item_sha256 = "{sha[ident4]}"\nrow_sha256 = "{sha4}"\nscore = "done"\nreason = "The fifth approver was confirmed after the first scoring."\n'
         'evidence = ["ticket:approver-list"]\n')
     filled2 = two / "ledger-filled.toml"
     filled2.write_text(led2, encoding="utf-8")
-    code, out, err = eval_cli("check", filled2, two / "EVAL_20261217T090000Z.md")
+    code, out, err = eval_cli("check", filled2, two / "EVAL_20261217T090000Z.md", "--plan", plan2)
     assert code == 0, (out, err)
     return 0
 

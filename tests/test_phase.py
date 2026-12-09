@@ -60,7 +60,7 @@ class Rows(Base):
         self.assertEqual([(r["label"], r["text"]) for r in rows], [("Outcome", "done"), ("Evidence", "none named")])
         for r in rows:                                    # the input's hash: the outcome's own row in built_from's folder
             self.assertRegex(r["input"], "^[0-9a-f]{64}$")
-            self.assertNotIn("id", r)                     # this outcome has no id of its own
+            self.assertRegex(r["id"], "^out-[0-9a-f]{8}$")      # the form fills its own id in (E9)
         reworded = beside(self.data, "ROW-plans-PLN-0001", "Outcome")
         self.assertNotIn("reworded", reworded[0])
 
@@ -82,7 +82,8 @@ class Rows(Base):
         self.assertNotIn("*Nothing handed in*", "".join(self.text.split("\n**From plans**")[1].split("*Nothing handed in*")[0]))
         gaps = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(gaps["GAP-none"]["for"], "person")
-        self.assertIn("2 rows: plans-PLN-0009, plans-PLN-0010", gaps["GAP-none"]["text"])
+        self.assertEqual(gaps["GAP-none"]["text"], "nothing was handed in for these rows")
+        self.assertEqual(gaps["GAP-none"]["items"], ["ROW-plans-PLN-0009", "ROW-plans-PLN-0010"])      # ONE gap, many items
         section5 = self.text.split("## 5. Gaps")[1].split("## 6.")[0]
         self.assertNotIn("GAP-none", section5)             # a gap for a person is listed once, in section 2
         persons = len([g for g in self.data["gaps"] if g["for"] == "person"])
@@ -121,7 +122,7 @@ class Rows(Base):
         for row in rows(self.data).values():
             self.assertNotIn("Success", shown(row))          # a row has no measure: there is nothing to state
             self.assertEqual(row.get("shown", []), [])             # `For` is `for`; the group heading names the module
-            self.assertNotIn("detail", row)                  # no string convention is kept in `detail`
+            self.assertEqual(row["detail"], self.c.sha[row["rests_on"][0]["id"]])         # `detail` is the scored item's own hash, nothing else
         work = phasedoc.text_above(self.text).split("### How to read this")[0]
         self.assertNotIn("as worded", work)
         self.assertNotIn("Success", work)
@@ -207,7 +208,9 @@ class Measures(Base):
         self.assertEqual([i["lane"] for i in self.data["items"] if i["kind"] == "measure-row" and "lane" in i], ["No value recorded"] * 3)
         ids = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(ids["GAP-targets"]["for"], "person")
-        self.assertIn("s2t-M-02 (in words: read it beside the value); s2t-M-03 (none)", ids["GAP-targets"]["text"])
+        self.assertEqual(ids["GAP-targets"]["items"], ["MEAS-s2t-M-02", "MEAS-s2t-M-03"])
+        self.assertEqual((ids["GAP-novalue"]["text"], ids["GAP-novalue"]["items"]),
+                         ("no value was recorded for these measures", ["MEAS-s2t-M-01", "MEAS-s2t-M-02", "MEAS-s2t-M-03"]))   # every lane member is listed
         c = self.case(outcomes=(1,))
         c.outcome(2, "done", values='\n[[values]]\nmeasure = "M-02"\nvalue = "six days"\nunit = ""\nhow = "log"\n')
         _, data, _ = phase(self, [*c.inputs, TASKING])
@@ -239,9 +242,9 @@ class Measures(Base):
         _, data, text = phase(self, [*self.c.inputs, path])
         found = {i["id"]: i for i in data["items"] if i["kind"] == "measure-row"}
         self.assertEqual({k: v["measure"]["kind"] for k, v in found.items()}, {"MEAS-s2t-M-09": None, "MEAS-s2t-M-10": None})
-        said = {g["text"]: g for g in data["gaps"] if g["id"].startswith("GAP-kind-")}
-        self.assertEqual(sorted(said), ["measure M-09 does not say whether it measures performance or effectiveness",
-                                        "measure M-10 does not say whether it measures performance or effectiveness"])
+        said = {g["text"]: g for g in data["gaps"] if g["id"] == "GAP-kind"}
+        self.assertEqual(list(said), ["a measure does not say whether it measures performance or effectiveness"])
+        self.assertEqual(list(said.values())[0]["items"], ["MEAS-s2t-M-09", "MEAS-s2t-M-10"])
         self.assertTrue(all(g["for"] == "person" for g in said.values()))
         problems, notes = phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", text), [*self.c.inputs, path])
         self.assertEqual(problems, [])
@@ -304,10 +307,10 @@ class ConcernsAndUnder(Base):
         for row in found.values():
             self.assertNotIn("concerns", row)
             self.assertNotIn("under", row)
-            self.assertNotIn("detail", row)
+            self.assertRegex(row["detail"], "^[0-9a-f]{64}$")            # only the scored item's own hash: no string convention
         self.assertNotIn("Concerns", phasedoc.text_above(text))
         self.assertEqual(phasedoc.check(write(tmp(self), "EVAL_20261210T090000Z.md", text), [path]), ([], []))
-        self.assertFalse([i for i in data["items"] if "detail" in i])
+        self.assertFalse([i for i in data["items"] if "detail" in i and i["kind"] not in ("row", "measure-row", "objective")])
 
 
 class NoScore(Base):
@@ -393,7 +396,7 @@ class PlugAndPlay(Base):
         self.assertEqual(text.count("Handed in:"), 0)
         self.assertEqual({i["lane"] for i in data["items"] if i["kind"] == "row"}, {"Nothing handed in"})
         self.assertEqual(text.count("*Nothing handed in*"), 1)
-        self.assertIn("10 rows", next(g for g in data["gaps"] if g["id"] == "GAP-none")["text"])
+        self.assertEqual(len(next(g for g in data["gaps"] if g["id"] == "GAP-none")["items"]), 10)
 
     def test_handed_nothing_it_says_what_it_needs_and_exits_zero(self):
         code, data, text = phase(self, [])
