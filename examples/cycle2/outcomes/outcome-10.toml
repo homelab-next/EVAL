@@ -1,7 +1,7 @@
 # phase-outcome/1: what was done about one item. Written once; a correction is a new record naming the old one.
 schema = "phase-outcome/1"
 id = "out-6890a565"   # filled in: a plain token, so that a module can cite this record by it
-document = "3e9919f79c75be7cfcabc02997ef2e8e29458f2776c01b9f205bcbe3572727c7"   # the data hash of the document acted on: a hint
+document = "83bb627d06569b7266e991fe0f20d05abf414effdc52297abcfac50a291ce0bd"   # the data hash of the document acted on: a hint
 result = "not-done"   # done, done-differently, partly, not-done, not-applicable
 what = "The paper list is in use."   # one line; required for done-differently and partly
 evidence = []   # hashes and locators only

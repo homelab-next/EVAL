@@ -1,6 +1,6 @@
 # phase-issue/1: a note made on the spot when something got in the way. No analysis.
 schema = "phase-issue/1"
-id = "iss-b1653948"   # filled in: a plain token, so that a module can cite this record by it
+id = "iss-c760f165"   # filled in: a plain token, so that a module can cite this record by it
 phase = "plans"   # the module's token, so it can be routed when no item is named
 kind = "blocked"   # blocked, missing, wrong, unclear, slow, other
 what = "Two approvers were away."   # one line
@@ -10,4 +10,4 @@ made_at = "2026-12-04T11:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
 [item]
 library = "plans"
 id = "PLN-0004"
-sha256 = "057bb436534534ddd822b794daaceced1e6361b87c11775b7f25084cee89a7a7"
+sha256 = "8f0a8435fdd987db9ffcf21b7fe29dee23794c217c132ae5db96ba1126c90941"

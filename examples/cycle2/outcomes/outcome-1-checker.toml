@@ -1,0 +1,27 @@
+# phase-outcome/1: what was done about one item. Written once; a correction is a new record naming the old one.
+schema = "phase-outcome/1"
+id = "out-checker-1"   # filled in: a plain token, so that a module can cite this record by it
+document = "3337e30d51a7c3340242456b593dbf7f04d22ac410e451bd84f331546986220e"   # the data hash of the document acted on: a hint
+result = "done"   # done, done-differently, partly, not-done, not-applicable
+what = ""   # one line; required for done-differently and partly
+evidence = ["report:checker-run-1"]   # hashes and locators only
+by = "model:checker-role"   # who acted
+made_at = "2026-12-02T10:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
+
+[item]
+library = "plans"
+id = "PLN-0001"
+sha256 = "134e533de9a029f8a3d6c4c38b5af7dfd960a5188d557b0d0f403e3d9bd5c664"
+
+# a value is written on the outcome of the act that produced it, once:
+# [[values]]
+# measure = ""
+# value = ""
+# unit = ""
+# how = ""
+
+[[values]]
+measure = "M-02"
+value = 6
+unit = "days"
+how = "counted by the access-list checker itself"
