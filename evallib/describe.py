@@ -95,6 +95,7 @@ def build():
             "kinds": [{"kind": k, "acts": bool(a)} for k, a in (registry.get("acts") or {}).items()] if registry else [],
             "id_shape": kinds,
             "same_thing": dict(SAME),
+            "lessons": "none",
             "catalogues": [],
             "siblings": [],
             "reference_content": ["the scoring words and rules (evallib/data/scoring.toml, versioned)"],

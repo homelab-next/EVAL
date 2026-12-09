@@ -65,10 +65,10 @@ class Content(unittest.TestCase):
         self.assertEqual(phasedoc.legend_lines(text), 51)                      # printed after the work, never counted
 
     def test_the_lengths_are_reported_never_cut_to(self):
-        """Sections 1 to 5 are 93 lines in both cycles (three screens by the checker's count: a note); every row and measure is still marked."""
+        """Sections 1 to 5 are 91 lines in both cycles (three screens by the checker's count: a note); every row and measure is still marked."""
         for cycle, name in ((ONE, "EVAL_20261210T090000Z.md"), (TWO, "EVAL_20261217T090000Z.md")):
             text = (cycle / name).read_text(encoding="utf-8")
-            self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (93, 3))
+            self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (91, 3))
             data = phasedoc.parse(cycle / name)[0]
             for item in data["items"]:
                 if item["kind"] in ("row", "measure-row", "objective"):

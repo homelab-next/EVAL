@@ -54,8 +54,8 @@ class Spine(unittest.TestCase):
 
     def test_describe_pins_the_revision_of_part_17(self):
         said = json.loads(inproc(["describe", "--json"])[1])
-        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 1))
-        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 1))
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 2))
+        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 2))
         self.assertIn("revision 5", (REPO / "docs" / "contract-17.md").read_text(encoding="utf-8").split("\n")[2])
 
     def test_the_spine_is_present_and_used(self):

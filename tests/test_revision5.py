@@ -48,7 +48,7 @@ class OnlyWork(Base):
         self.assertEqual(code, 0)
         self.assertEqual(sorted(i["id"] for i in data["items"] if i["kind"] == "row"), ["ROW-plans-PLN-0001", "ROW-plans-STEP-0001"])
         self.assertNotIn("LIM-0001", "".join(i["id"] for i in data["items"]))
-        self.assertEqual([a["id"] for a in data["assumptions"]], ["A-rows"])       # nothing unknown: no assumption about kinds
+        self.assertEqual([a["id"] for a in data["assumptions"]], [])       # nothing unknown, and one module's items only: no assumption (5.2 H6)
 
     def test_a_kind_the_registry_does_not_know_is_read_as_not_work_and_named_in_one_assumption(self):
         path, _ = document(self, "plans", [("PLN-0001", "item", "Do it."), ("X-1", "goal", "A goal."), ("Y-1", "strange", "Odd.")])
@@ -74,6 +74,7 @@ class OnlyWork(Base):
                          ["ROW-plans-PLN-0001", "ROW-plans-STEP-0001", "ROW-s2t-T-01"])
         said = next(a for a in data["assumptions"] if a["id"] == "A-rows")
         self.assertIn("plans, s2t", said["text"])
+        self.assertIn("counted twice", said["text"])
         self.assertNotIn("arguments", data)
         code, only, text = phase(self, [plan, task, "--rows-from", "plans"])
         self.assertEqual(code, 0)
@@ -229,7 +230,7 @@ class Lessons(Base):
     """E1, for a module that applies nothing: a lesson for EVAL is a proposed note and a person's accept leaves it waiting."""
 
     def lesson(self):
-        item = phasedoc.new_item("PRP-0001", "proposal", "Look again at how the rows are scored.", state="proposed", for_="eval", carried=True)
+        item = phasedoc.new_item("PRP-0001", "proposal", "Look again at how the rows are scored.", state="proposed", for_="eval", asks="change", carried=True)
         row = {"id": "PRP-0001", "item": None, "change": "added", "text": item["text"], "carried": True,
                "cause": {"kind": "proposal", "input": "1" * 64, "id": "p-1", "name": "proposal.toml"}}
         text = phasedoc.make({"library": "learn", "version": "0.1.0", "case": "C-1", "made_at": T1, "headline": "One lesson.", "built_from": [],
@@ -269,6 +270,31 @@ class Lessons(Base):
         code, fourth, _ = phase(self, [*c.inputs, lesson, reject, mine], T2)
         self.assertEqual((fourth["proposed"], [r["effect"] for r in fourth["read"] if r["id"] == "PRP-0001"]), ([], ["rejected"]))
         self.assertEqual([(r["change"], r["cause"]["kind"], r["also"][0]["kind"]) for r in fourth["changes"]], [("retired", "decision", "lesson")])
+
+    def attention(self, asks):
+        kw = {"asks": asks} if asks else {}
+        item = phasedoc.new_item("LEAD-0001", "lead", "Look at the order of the lanes.", state="current", for_="eval", **kw)
+        text = phasedoc.make({"library": "learn", "version": "0.1.0", "case": "C-1", "made_at": T1, "headline": "One lead.", "built_from": [],
+                              "revised_from": None, "items": [item], "assumptions": [], "gaps": [], "changes": [], "proposed": [],
+                              "asked": [], "answers": [], "read": [], "unused": [], "suggested_timing": []}, strict=False)
+        return write(tmp(self), phasedoc.file_name("learn", T1), text)
+
+    def test_an_item_for_attention_is_one_noted_row_and_proposes_nothing(self):
+        c = self.case()
+        for asks, assumed in (("attention", False), (None, True)):
+            with self.subTest(asks=asks):
+                lesson = self.attention(asks)
+                code, data, text = phase(self, [*c.inputs, lesson])
+                self.assertEqual(code, 0)
+                sha = phasedoc.parse(lesson)[0]["sha256"]
+                self.assertEqual([r for r in data["read"] if r["kind"] == "lesson"],
+                                 [{"kind": "lesson", "input": sha, "id": "LEAD-0001", "effect": "noted", "from": "learn",
+                                   "text": "Look at the order of the lanes."}])
+                self.assertEqual((data["proposed"], data["changes"]), ([], []))
+                self.assertIn("### For your attention", text)
+                self.assertIn("learn LEAD-0001: Look at the order of the lanes.", text)
+                self.assertEqual([a["id"] for a in data["assumptions"] if a["stands_for"] == phasedoc.NO_ASKS], ["A-asks"] if assumed else [])
+                self.assertEqual(phasedoc.check(write(tmp(self), phasedoc.file_name("eval", T1), text), [*c.inputs, lesson]), ([], []))
 
     def test_a_learn_document_with_nothing_for_eval_is_one_row(self):
         c = self.case()

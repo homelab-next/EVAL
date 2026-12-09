@@ -275,6 +275,12 @@ class Build:
             if not (isinstance(iid, str) and PLAIN_TOKEN.fullmatch(iid) and isinstance(said, str) and isinstance(it.get("sha256"), str)):
                 continue
             mark = {"kind": "lesson", "input": inp.sha256, "id": iid}
+            if phasedoc.asks_of(it) == "attention":          # 5.2 H1: read once and listed under `For your attention`; nothing is put up for a decision
+                self.lesson_rows[(inp.sha256, iid)] = {**mark, "effect": "noted", "from": lib, "text": said}
+                self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": None, "mark": mark, "name": inp.name}
+                if "asks" not in it:
+                    self.assumed.add("asks")
+                continue
             key = f"lesson {lib} {iid} {it['sha256']}"
             ident = _plain_id(f"ROW-{lib}-", f"{iid}-{it['sha256'][:8]}")
             note = next((n for n in self.old_items.values() if n.get("detail") == key), None)
@@ -655,6 +661,7 @@ class Build:
                        "which document is the plan"),
             "proposed": ("A planned item that is only proposed has no row: nothing was decided to be done.", "the rows"),
             "value": ("A recorded value is laid beside its measure, never compared.", "what a value is held against"),
+            "asks": ("An item addressed to EVAL that does not say what it asks is read as asking for attention.", phasedoc.NO_ASKS),
         }
         found = [{"id": f"A-{key}", "text": said[key][0], "stands_for": said[key][1]} for key in sorted(self.assumed)]
         if self.not_known:
@@ -669,9 +676,9 @@ class Build:
             found.append({"id": "A-kinds", "text": "An item of a kind the registry does not know is read as not work and has no row; "
                           "left out: " + ", ".join(shown) + (f" and {left} more" if left else "") + ".",
                           "stands_for": "which items are work"})
-        if self.rows_from is None and self.gave_rows:
+        if self.rows_from is None and len(self.gave_rows) > 1:       # 5.2 H6: items that are work from more than one module
             found.append({"id": "A-rows", "text": "Rows come from every document handed in; these modules gave rows: "
-                          + ", ".join(sorted(self.gave_rows)) + ". Two documents may plan one piece of work: say --rows-from.",
+                          + ", ".join(sorted(self.gave_rows)) + ". Work may be counted twice: two documents may plan one piece of work; say --rows-from.",
                           "stands_for": "which documents say what is work"})
         return sorted(found, key=lambda a: a["id"])
 
