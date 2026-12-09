@@ -469,6 +469,21 @@ HUB's `contract.md` is no longer copied (the file and its test are removed): EVA
 makes) and `docs/ledger.md` (its ledger form). The equality tests are skipped, with the reason printed, where HUB is not beside the repository;
 `EVAL_HUB` names a HUB that is not a sibling folder.
 
+## Revision 6 of part 17 (0.4.0)
+
+Delegated decisions. EVAL took HUB's spine, registry and `contract-17.md` again (`part17_revision: 6`, `part17_patch: 0`) and says `phase.decisions: "delegable"`.
+`records.counts` now answers three things (whether, why, the entry); EVAL calls it for every decision it reads, with the kind of its own item the row concerns (a
+note made from a lesson is of kind `row`) and the lesson's `Change` word, and decides nothing itself. A decision that counts under an entry is applied as a person's;
+the `read` row carries `under`; a reject's `changes` row names the list and entry in `also`. One that does not count says the rule's own reason. A document made
+with no list handed in is byte for byte what 0.3.0 wrote (the examples were made again by 0.3.0's code and compared before the version moved; they now differ from the
+earlier ones in the version and what it hashes, and in nothing else).
+
+Choices made: (1) the item a note concerns is the item its lesson names in `concerns` as `eval:<ID>` that EVAL's guide holds; a lesson that names none concerns no
+item, so two such lessons are no gap. (2) The `Also about this item` rows sit on the notes themselves (EVAL makes no row of an existing item from a lesson), one row for
+each other note, citing the other note's lesson. (3) A note decided in this document still counts as about the item for this document's gap; it goes from the next one.
+(4) `Intent` stays EVAL's label for the wanted intent; LEARN's grade label is `Intent grade`. The text a guide shows for last time's grade (`intent <word>`) is the
+lower-case ledger key and is left as it is, so that no earlier document changes. (5) The six kit rules are `not run` for EVAL because `phase.lessons` is `none`.
+
 ## Where the spec was followed exactly
 
 The scoring words and rules of the outline, section 3 (the rules are seven, with one added: no score is an average or a percentage);

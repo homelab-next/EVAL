@@ -53,6 +53,8 @@ means, and the rules the scorer applies. The legend is not counted in the two sc
 
 ### The intent grade
 
+Throughout, `Intent` is the intent that is wanted (the goal the work serves); the grade given to the output against it is the intent grade (`Intent grade`), and the two are different things.
+
 For every piece of work (a row for an item that is `acts: true`) the guide holds four things side by side, and says each only once. The request is the
 row's own words (its `What` cell). The output is the `Outcome` and `Evidence` beside the row. Beside it the guide lays, each with where it came from
 (as `beside` rows, which are not in the row's hash): `Intent` (the goal the item serves and, where the documents handed in give it, the effect or
