@@ -44,6 +44,8 @@ class Spine(unittest.TestCase):
                       if m["token"] == "eval")
         said = json.loads(inproc(["describe", "--json"])[1])
         self.assertEqual(said["phase"]["item_kinds"], list(theirs["kinds"]))
+        self.assertEqual(said["phase"]["kinds"], [{"kind": k, "acts": a} for k, a in theirs["acts"].items()])   # E2: HUB's own flags
+        self.assertEqual(said["phase"]["kinds"], [{"kind": k, "acts": False} for k in theirs["kinds"]])         # EVAL's own kinds are no work
         self.assertEqual(said["phase"]["id_shape"], theirs["kinds"])
         self.assertEqual(said["phase"]["registry_kinds"], sorted(theirs["kinds"]))
         for schema in theirs["schemas"]:
@@ -52,9 +54,9 @@ class Spine(unittest.TestCase):
 
     def test_describe_pins_the_revision_of_part_17(self):
         said = json.loads(inproc(["describe", "--json"])[1])
-        self.assertEqual(said["part17_revision"], 4)
-        self.assertEqual(phasedoc.REVISION, 4)
-        self.assertIn("revision 4", (REPO / "docs" / "contract-17.md").read_text(encoding="utf-8").split("\n")[2])
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 1))
+        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 1))
+        self.assertIn("revision 5", (REPO / "docs" / "contract-17.md").read_text(encoding="utf-8").split("\n")[2])
 
     def test_the_spine_is_present_and_used(self):
         for name in FILES:

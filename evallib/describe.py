@@ -24,13 +24,13 @@ COMMANDS = (
      "example": ["list", "--kind", "rule", "--json"]},
     {"name": "gaps", "emits": ANSWER, "arguments": ["json"], "action_effect": "read-only", "example": ["gaps", "--json"]},
     {"name": "phase", "emits": phasedoc.SCHEMA,
-     "arguments": ["input", "case", "made-at", "out", "context", "json"], "action_effect": "read-only",
+     "arguments": ["input", "case", "made-at", "out", "context", "json", "rows-from"], "action_effect": "read-only",
      "example": ["phase", PLAN, OUTCOMES, ISSUES, TASKING, "--case", "C-1", "--made-at", T1, "--json"]},
     {"name": "ledger new", "emits": ANSWER, "arguments": ["guide", "out", "made-at", "json"], "action_effect": "read-only",
      "example": ["ledger", "new", GUIDE, "--json"], "unknown": ["ledger", "new", "no-such-guide.md", "--json"]},
     {"name": "ledger describe", "emits": ANSWER, "arguments": ["json"], "action_effect": "read-only",
      "example": ["ledger", "describe", "--json"]},
-    {"name": "check", "emits": ANSWER, "arguments": ["ledger", "guide", "earlier", "json"], "action_effect": "read-only",
+    {"name": "check", "emits": ANSWER, "arguments": ["ledger", "guide", "earlier", "plan", "json"], "action_effect": "read-only",
      "example": ["check", LEDGER, GUIDE, "--json"], "unknown": ["check", "no-such-ledger.toml", "--json"]},
     {"name": "outcome new", "emits": ANSWER, "arguments": ["document", "item", "json"], "action_effect": "read-only",
      "example": ["outcome", "new", PLAN, "PLN-0001", "--json"], "unknown": ["outcome", "new", PLAN, "PLN-9999", "--json"]},
@@ -43,8 +43,8 @@ TOOLS = (("describe", "describe"), ("phase", "phase"), ("check_ledger", "check")
 
 SAME = {
     "row": "the same while it concerns the same item of the same library: the ID is the library and the item's ID; the hash moves "
-           "only when the plan's wording of the item moves (what was handed in for it, and last time's score, are its `beside` rows, "
-           "and its lane is where it is listed; neither is in the hash); the change names the plan's item",
+           "only when the plan's wording of the item moves (the item's own hash is kept in its detail, for the ledger; what was handed in for it, and last time's score, are its `beside` rows, "
+           "and its lane is where it is listed; neither is in the hash); a measure on an item of any kind is a measure-row; the change names the plan's item",
     "measure-row": "the same while it concerns the same measure ID of a Strat2Task-style document or of a measure an item carries; "
                    "carries that measure; a value recorded for it is a `beside` row",
     "objective": "the same while it concerns the same objective ID of a Strat2Task-style document",
@@ -58,7 +58,7 @@ def build():
     kinds = dict(registry["kinds"])
     return {
         "schema": contract.DESCRIBE, "contract": contract.CONTRACT, "library": contract.TOKEN, "version": __version__,
-        "part17_revision": phasedoc.REVISION,
+        "part17_revision": phasedoc.REVISION, "part17_patch": phasedoc.PATCH,
         "title": "Effectiveness, Variances, Assessment, Ledger: how to score what was done against what was planned; "
                  "it scores nothing",
         "schemas": {
@@ -92,6 +92,7 @@ def build():
         "phase": {
             "inputs": ["phase-document", "record", "folder"],
             "item_kinds": list(kinds),
+            "kinds": [{"kind": k, "acts": bool(a)} for k, a in (registry.get("acts") or {}).items()] if registry else [],
             "id_shape": kinds,
             "same_thing": dict(SAME),
             "catalogues": [],
