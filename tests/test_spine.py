@@ -18,6 +18,30 @@ def normal(text):
     return re.sub(r"from (?:evallib\.spine|hublib)(\.| import)", r"from \1", text)
 
 
+def HUB_DESCRIBED_PART17():
+    """The revision and patch of part 17 that HUB's own spine reports (read from its source, never imported)."""
+    text = (HUB / "hublib" / "phasedoc.py").read_text(encoding="utf-8")
+    return tuple(int(re.search(rf"^{name}\s*=\s*(\d+)", text, re.M).group(1)) for name in ("REVISION", "PATCH"))
+
+
+def consistent(ours, theirs, where):
+    """What in `ours` is not in `theirs` or differs; a table list is matched by its `token` (or `id`), and HUB may hold more."""
+    if isinstance(ours, dict) and isinstance(theirs, dict):
+        out = []
+        for key, value in ours.items():
+            out += [f"{where}.{key} is not in HUB's"] if key not in theirs else consistent(value, theirs[key], f"{where}.{key}")
+        return out
+    if isinstance(ours, list) and isinstance(theirs, list) and all(isinstance(v, dict) for v in ours + theirs):
+        if all("token" in v for v in ours + theirs):
+            held = {v["token"]: v for v in theirs}
+            out = []
+            for v in ours:
+                out += [f"{where}[{v['token']}] is not in HUB's"] if v["token"] not in held else consistent(v, held[v["token"]], f"{where}[{v['token']}]")
+            return out
+        return [f"{where}[{n}] is not in HUB's" for n, v in enumerate(ours) if v not in theirs]
+    return [] if ours == theirs else [f"{where} differs"]
+
+
 class Spine(unittest.TestCase):
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
     def test_each_vendored_file_equals_hubs(self):
@@ -28,15 +52,29 @@ class Spine(unittest.TestCase):
                 self.assertEqual(normal(ours), normal(theirs))
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
-    def test_the_contract_documents_are_hubs(self):
-        for name in ("contract.md", "contract-17.md"):
-            with self.subTest(name):
-                self.assertEqual((REPO / "docs" / name).read_bytes(), (HUB / "docs" / name).read_bytes())
+    def test_contract_17_is_hubs_while_both_report_the_same_revision_and_patch(self):
+        """HUB's rule (docs/adopting.md, section 10): equal while the two report the same `part17_revision` and `part17_patch`."""
+        theirs = HUB_DESCRIBED_PART17()
+        if theirs != (phasedoc.REVISION, phasedoc.PATCH):
+            self.skipTest(f"HUB reports part 17 revision {theirs[0]} patch {theirs[1]}; this copy is {phasedoc.REVISION} patch {phasedoc.PATCH}")
+        self.assertEqual((REPO / "docs" / "contract-17.md").read_bytes(), (HUB / "docs" / "contract-17.md").read_bytes())
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
-    def test_the_registry_is_hubs_unchanged(self):
-        """EVAL's kinds and `eval-ledger/1` are in HUB's registry now: EVAL ships HUB's file, with no workaround of its own."""
-        self.assertEqual((SPINE / "data" / "registry.toml").read_bytes(), (HUB / "hublib" / "data" / "registry.toml").read_bytes())
+    def test_the_registry_is_a_consistent_part_of_hubs(self):
+        """Every entry this copy holds equals HUB's entry; HUB may hold more. An entry HUB lacks, or one that differs, fails."""
+        ours = tomllib.loads((SPINE / "data" / "registry.toml").read_text(encoding="utf-8"))
+        theirs = tomllib.loads((HUB / "hublib" / "data" / "registry.toml").read_text(encoding="utf-8"))
+        self.assertEqual(consistent(ours, theirs, "registry"), [])
+
+    def test_consistent_names_an_entry_hub_lacks_and_one_that_differs(self):
+        self.assertEqual(consistent({"a": 1, "m": [{"token": "x", "k": 1}]}, {"a": 1, "b": 2, "m": [{"token": "x", "k": 1}, {"token": "y"}]}, "r"), [])
+        self.assertEqual(consistent({"a": 1}, {"a": 2}, "r"), ["r.a differs"])
+        self.assertEqual(consistent({"a": 1}, {}, "r"), ["r.a is not in HUB's"])
+        self.assertEqual(consistent({"m": [{"token": "z"}]}, {"m": [{"token": "x"}]}, "r"), ["r.m[z] is not in HUB's"])
+
+    def test_the_contract_text_of_hub_is_not_copied(self):
+        self.assertFalse((REPO / "docs" / "contract.md").exists())
+        self.assertIn("docs/phase-spec.md", (REPO / "docs" / "notes.md").read_text(encoding="utf-8"))
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
     def test_describes_phase_block_equals_hubs_registry_entry_for_eval(self):
@@ -62,7 +100,6 @@ class Spine(unittest.TestCase):
         for name in FILES:
             self.assertTrue((SPINE / name).is_file(), name)
         self.assertTrue((REPO / "docs" / "contract-17.md").is_file())
-        self.assertTrue((REPO / "docs" / "contract.md").is_file())
 
     def test_only_the_standard_library_and_the_package_are_imported(self):
         std = set(sys.stdlib_module_names)

@@ -14,7 +14,7 @@ ANY_V4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 DOC_V4 = ("192.0.2.", "198.51.100.", "203.0.113.")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z][A-Za-z0-9-]*\.[A-Za-z]{2,}")
 HOSTS = re.compile(r"\b[a-z0-9-]+\.(?:local|lan|internal|corp|home)\b")
-FAMILY_DOCS = ("docs/contract.md", "docs/contract-17.md")           # the family's own text, held unchanged
+FAMILY_DOCS = ("docs/contract-17.md",)           # the family's own text, held unchanged
 TRAILERS = ("Co-Authored" + "-By", "Claude" + "-Session")
 
 

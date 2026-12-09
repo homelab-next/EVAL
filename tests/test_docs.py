@@ -39,7 +39,7 @@ class Readme(unittest.TestCase):
             self.assertIn(word, cli.COMMANDS, word)
 
     def test_the_docs_are_there(self):
-        for name in ("outline.md", "phase-spec.md", "contract.md", "contract-17.md", "notes.md", "testing.md"):
+        for name in ("outline.md", "phase-spec.md", "contract-17.md", "notes.md", "testing.md"):
             self.assertTrue((REPO / "docs" / name).is_file(), name)
         self.assertIn("Points settled while building", (REPO / "docs" / "notes.md").read_text(encoding="utf-8"))
         self.assertIn("EVAL_FUZZ", (REPO / "docs" / "testing.md").read_text(encoding="utf-8"))
