@@ -36,8 +36,8 @@ Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`,
 
 ## What the guide holds
 
-A guide is Markdown for a person first, the exact data last (contract 17.3, revision 5 patch 1: EVAL's spine, `evallib/spine/`, is HUB's, and
-`eval describe --json` says `part17_revision: 5` and `part17_patch: 1`). Under "Needs a person" it lists scoring the ledger and every gap a person could
+A guide is Markdown for a person first, the exact data last (contract 17.3, revision 5 patch 2: EVAL's spine, `evallib/spine/`, is HUB's, and
+`eval describe --json` says `part17_revision: 5` and `part17_patch: 2`, `phase.lessons: "none"`; a lesson that asks for attention is read once and listed under "For your attention", only `asks: change` is proposed). Under "Needs a person" it lists scoring the ledger and every gap a person could
 close. Only work is scored: a row is made for a handed-in item whose kind the registry says `acts: true` (a plan `step`, a `collection`, a hand-written work item, a Strat2Task `task`), never for a limit, a goal, a line, an effect, an objective, a strategy or an authority; a measure on any item still makes a measure row. Where two documents plan one piece of work, `--rows-from plans` takes rows from the plan alone (the guide says which modules gave rows, and records the argument). Under "What to do" the rows to score come first, one table for each source, under a heading that names the module (`From plans`):
 the row's ID and what was planned. The module whose item the row scores is the row's `for` (in the hash), not a shown label. What was
 handed in goes BESIDE the row, as the `beside` rows, printed as one line under the table (`<ID>: Outcome: partly: ...; Evidence: ...;
@@ -63,7 +63,7 @@ The scoring words:
 
 Hand the guide back with the new outcomes and, once it is filled, the ledger: each row then shows last time's score beside it
 (a `Last time` row, cited `<row>` or `<row>#<key>` for a correction; objectives too); a row changes only when the plan's wording (or a
-measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3", "Following revision 4" and "Following revision 5"). A plan that supersedes an earlier one,
+measure) changes, and the change names its cause (see `docs/notes.md`, "Following revision 3", "Following revision 4" and "Following revision 5" (patches 1 and 2)). A plan that supersedes an earlier one,
 handed in with outcomes written against the earlier one, has each outcome laid beside the new item that rests on the old item, or
 listed under a gap that says the new plan does not carry the item. `examples/` holds two invented cycles made by running the
 library (`python3 examples/make.py FOLDER`); a test makes them again and compares every byte.

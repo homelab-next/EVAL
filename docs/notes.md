@@ -382,6 +382,23 @@ none: the vendored files import each other relatively): `phasedoc.py`, `records.
 3. **The item's hash lives in `detail`.** It is the only place, and it is data. A scorer that wants it without the guide must read the plan document.
 4. **`phase.kinds` of EVAL is all `false`** because EVAL's items are rows about work, not work; the rows are listed in the guide so that a person scores them.
 
+## Following revision 5 (patch 2)
+
+Taken from HUB's `docs/decisions.md`, "Revision 5.2 of part 17", and `docs/contract-17.md` (17.3, 17.4 E1 (f) and (g), 17.9, 17.12.45 to 17.12.50). The spine
+(`phasedoc.py`) is HUB's again, unchanged but for import paths, as are `contract-17.md` and the registry. Why now: PLANS and LEARN write 5.2-shaped documents, whose
+hash an item with `asks` changes; the older spine computed another hash, so a guide made by it named no row of `built_from` for such a document. A length or a
+screen count is still only reported: nothing was cut or shortened, and every row and measure is marked.
+
+- **H1.** An item of a handed-in document with `for: eval` and `asks: attention`, or with no `asks`, is one `read` row of the effect `noted`, with `from` (the sending
+  library) and `text`; it proposes nothing and the guide prints it under `### For your attention`. When any such item had no `asks`, ONE assumption (`A-asks`) says it
+  was read as asking for attention. Only `asks: change` becomes a `proposed` note of EVAL (the revision 5 handling, unchanged).
+- **H2.** `describe` says `phase.lessons: "none"`: no item kind of EVAL can be changed by a lesson. A lesson is read and listed and nothing is applied; the proposed note
+  for a change stays, and a person's accept leaves it waiting.
+- **H6.** Without `--rows-from`, the assumption `A-rows` is made only when items that are work come from MORE THAN ONE module (it names them and says work may be
+  counted twice); with one module's work there is nothing to say, so the example guides no longer carry it (their sections 1 to 5 are 91 lines, two fewer).
+- **The walk.** HUB's loop (`tests/loop/run_loop.py`) with this code: the cycle-2 guide of EVAL names a row of `built_from` for every input, and no document of the
+  walk lists a gap twice; both EVAL guides pass both checkers with their inputs.
+
 ## Where the spec was followed exactly
 
 The scoring words and rules of the outline, section 3 (the rules are seven, with one added: no score is an average or a percentage);
