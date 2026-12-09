@@ -50,10 +50,17 @@ INTENT_KINDS = ("goal", "effect", "objective", "criteria")      # the kinds of i
 INTENT_DEPTH = 8                    # how far up through rests_on, under and group the intent is followed
 NO_INTENT = "no intent was handed in for these rows"
 
+L_ALSO = "Also about this item"
+SAME_ITEM = "these concern the same item and may not all be wanted"
 NO_KIND = "measure {} does not say whether it measures performance or effectiveness"
 
 
 # ---------------------------------------------------------------- small helpers
+
+def change_of(item):
+    """The `Change` word of a lesson (its `shown` row of that label), or None."""
+    return next((r["text"] for r in item.get("shown") or [] if isinstance(r, dict) and r.get("label") == "Change" and isinstance(r.get("text"), str)), None)
+
 
 def _h12(*parts):
     return sha256_bytes(":".join(parts).encode("utf-8"))[:12]
@@ -209,6 +216,8 @@ class Build:
         self.lesson_for = {}      # (library, lesson item ID) -> {sha, note, mark, name}: a lesson addressed to this module
         self.proposed = {}        # note ID -> its row of `proposed`
         self.also = {}            # note ID -> the further causes of its change
+        self.note_from = {}       # note ID -> {concerns, mark}: the `concerns` of the lesson it was made from (revision 6, the same-item rule)
+        self.same_item = set()    # the notes that were named beside each other
 
     # ---- the documents
     def documents(self):
@@ -303,7 +312,7 @@ class Build:
             mark = {"kind": "lesson", "input": inp.sha256, "id": iid}
             if phasedoc.asks_of(it) == "attention":          # 5.2 H1: read once and listed under `For your attention`; nothing is put up for a decision
                 self.lesson_rows[(inp.sha256, iid)] = {**mark, "effect": "noted", "from": lib, "text": said}
-                self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": None, "mark": mark, "name": inp.name}
+                self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": None, "mark": mark, "name": inp.name, "change": change_of(it)}
                 if "asks" not in it:
                     self.assumed.add("asks")
                 continue
@@ -326,26 +335,43 @@ class Build:
                             "cause": {**mark, "name": inp.name}}
                 effect = {"proposed": "proposed", "current": "nothing-to-change", "retired": "rejected"}[note["state"]]
             self.lesson_rows[(inp.sha256, iid)] = {**mark, "effect": effect}
-            self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": note["id"] if note else None, "mark": mark, "name": inp.name}
+            self.lesson_for[(lib, iid)] = {"sha": it["sha256"], "note": note["id"] if note else None, "mark": mark, "name": inp.name,
+                                           "change": change_of(it)}
+            if note is not None:
+                self.note_from[note["id"]] = {"concerns": [c for c in it.get("concerns") or [] if isinstance(c, str)], "mark": mark}
         taken = {i.sha256 for i, _, _ in held}
         for inp in self.loaded._all():                # a LEARN document with nothing for this module says so, once
             if inp.kind == "document" and isinstance(inp.value, dict) and inp.sha256 not in taken \
                     and self.module_of(inp.value.get("library")) == phasedoc.LESSON_MODULE != TOKEN:
                 self.read.append({"kind": "lesson", "input": inp.sha256, "id": inp.name, "effect": "none-for-this-module"})
 
+    def counted(self, rec, about_item):
+        """(whether the decision counts, why, the entry, the `under` of its `read` row) by the one rule of the spine; EVAL decides nothing itself."""
+        counts, why, entry = records.counts(rec, about_item, self.loaded)
+        under = {"entry": entry["id"], "level": rec["under"]["level"]} if counts and entry is not None else None
+        return counts, why, entry, under
+
+    def list_mark(self, rec, entry):
+        """The `also` row that names the list and the entry a decision counted under."""
+        listed = next((i for i, v in self.loaded.records(records.ACTIONS) if i.sha256 == rec["under"]["actions_sha256"]), None)
+        return {"kind": "record", "input": rec["under"]["actions_sha256"], "id": entry["id"], **({"name": listed.name} if listed else {})}
+
     def lesson_decision(self, inp, rec):
-        """A person's decision about a lesson (E1 c, d): accept applies nothing here (EVAL has no way to), reject retires the note and it is
-        not proposed again while the lesson's hash is unchanged; a model's or persona's counts for nothing. True where it was read."""
+        """A decision about a lesson (E1 c, d) that counts (a person's, or a delegate's under a list a person issued): accept applies nothing here (EVAL
+        has no way to), reject retires the note and it is not proposed again while the lesson's hash is unchanged; one that does not count counts for
+        nothing. True where it was read."""
         about = rec["about"]
         hit = self.lesson_for.get((self.module_of(about["library"]) or about["library"], about["item"]))
         if hit is None:
             return False
         mark = {"kind": "decision", "input": inp.sha256, "id": rec["id"]}
-        if not records.counts(rec)[0]:
-            self.unused.append({"name": inp.name, "why": "counts for nothing: " + records.counts(rec)[1], "fault": False})
+        note = self.items.get(hit["note"])
+        counts, why, entry, under = self.counted(rec, {"library": TOKEN, "kind": note["kind"] if note else None, "change": hit["change"]})
+        if not counts:
+            self.unused.append({"name": inp.name, "why": "counts for nothing: " + why, "fault": False})
             self.read.append({**mark, "effect": "counts-for-nothing"})
             return True
-        note = self.items.get(hit["note"])
+        mark = {**mark, **({"under": under} if under else {})}
         if about["item_sha256"] != hit["sha"] or note is None or (note["state"] == "retired" and rec["decision"] == "accept"):
             self.read.append({**mark, "effect": "stale"})
             return True
@@ -353,8 +379,8 @@ class Build:
         if rec["decision"] == "reject" and note["state"] == "proposed":
             self.items[note["id"]] = {**note, "state": "retired"}
             self.proposed.pop(note["id"], None)
-            self.cause[note["id"]] = {**mark, "name": inp.name}
-            self.also[note["id"]] = [{**hit["mark"], "name": hit["name"]}]
+            self.cause[note["id"]] = {k: v for k, v in mark.items() if k != "under"} | {"name": inp.name}
+            self.also[note["id"]] = [{**hit["mark"], "name": hit["name"]}, *([self.list_mark(rec, entry)] if entry is not None else [])]
             self.lesson_rows[(hit["mark"]["input"], hit["mark"]["id"])]["effect"] = "rejected"
             effect = "applied"
         elif rec["decision"] == "accept" and note["state"] == "proposed":
@@ -641,11 +667,13 @@ class Build:
                     self.unused.append({"name": inp.name, "why": "a decision about another module", "fault": False})
                     continue
                 mark = {"kind": "decision", "input": inp.sha256, "id": rec["id"]}
-                if not records.counts(rec)[0]:
-                    self.unused.append({"name": inp.name, "why": "counts for nothing: " + records.counts(rec)[1], "fault": False})
+                about_item = self.items.get(about.get("item"))
+                counts, why, entry, under = self.counted(rec, {"library": TOKEN, "kind": about_item["kind"] if about_item else None, "change": None})
+                if not counts:
+                    self.unused.append({"name": inp.name, "why": "counts for nothing: " + why, "fault": False})
                     self.read.append({**mark, "effect": "counts-for-nothing"})
                 else:
-                    self.read.append({**mark, "effect": "nothing-to-change"})
+                    self.read.append({**mark, **({"under": under} if under else {}), "effect": "nothing-to-change"})
         for inp in self.loaded.items:
             if inp.kind in ("catalogue", "answer"):
                 self.unused.append({"name": inp.name, "why": f"EVAL makes rows from phase documents only; a {inp.kind} is not used",
@@ -731,7 +759,42 @@ class Build:
         for ident, item in list(self.items.items()):
             if self.old_items.get(ident, {}).get("state") == "retired":
                 self.items[ident] = {**item, "state": "retired"}
+        self.name_same_item()
         self.fill_gaps()
+
+    def name_same_item(self):
+        """Revision 6: where two or more notes made from lessons (waiting, or applied in this document) concern the same item of this document, each
+        carries a `beside` row `Also about this item` naming the others (ID and text) and the document holds ONE gap for a person. The item a note
+        concerns is the item its lesson names in `concerns` as `eval:<ID>`. EVAL chooses nothing between them, and deciding one decides nothing about
+        the other."""
+        about = {}
+        for ident, found in sorted(self.note_from.items()):
+            note = self.items.get(ident)
+            if note is None or not (ident in self.proposed or ident in self.also):
+                continue
+            for entry in found["concerns"]:
+                token, _, target = entry.partition(":")
+                if self.module_of(token) == TOKEN and target in self.items and target != ident:
+                    about.setdefault(target, []).append(ident)
+                    break
+        named = []
+        for target, notes in sorted(about.items()):
+            if len(notes) < 2:
+                continue
+            for ident in notes:
+                mine = [b for b in self.items[ident].get("beside") or [] if b.get("label") != L_ALSO]
+                for other in (n for n in notes if n != ident):
+                    mine.append({"label": L_ALSO, "text": f"{other}: {self.items[other]['text']}", "input": self.note_from[other]["mark"]["input"],
+                                 "id": self.note_from[other]["mark"]["id"]})
+                self.items[ident] = {**self.items[ident], "beside": mine}
+            named += notes
+        for ident in self.note_from:                       # a note that is no longer about an item others are about keeps no row of the last time
+            note = self.items.get(ident)
+            if note is not None and ident not in named and any(b.get("label") == L_ALSO for b in note.get("beside") or []):
+                self.items[ident] = {**note, "beside": [b for b in note["beside"] if b.get("label") != L_ALSO]}
+        if named:
+            self.gaps.append({"id": "GAP-sameitem", "text": SAME_ITEM, "closes": "a person says which of them are wanted; deciding one does not decide the other",
+                              "for": "person", "items": sorted(named)})
 
     def change_causes(self, rid, old, new):
         """Why a guide row changed, as a list (the first is the `cause`, the rest are `also`): the plan's wording, or each document
