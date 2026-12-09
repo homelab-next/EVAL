@@ -187,17 +187,8 @@ class Delegation(Base):
         write(later, phasedoc.file_name("eval", T2), phasedoc.render(data))
         code, last, _ = phase(self, [*c.inputs, lesson, reject, later / phasedoc.file_name("eval", T2)], "2026-12-24T09:00:00Z")
         self.assertEqual(len(last["proposed"]), 1)                                              # still waiting: deciding one did not decide the other
-        self.assertEqual(len([g for g in last["gaps"] if g["text"] == SAME_GAP]), 1)            # 6.1 P4: the decided row is still carried and one still waits
-        named = {i["id"]: [b for b in i.get("beside", []) if b["label"] == "Also about this item"] for i in last["items"] if i["id"].startswith("ROW-learn-")}
-        self.assertEqual([len(v) for v in named.values()], [1, 1])
-        self.assertTrue(all("input" not in b for v in named.values() for b in v))
-        done = [i for i in last["items"] if i["state"] == "retired" and i["id"].startswith("ROW-learn-")]
-        rejected = self.decision(items[1], "reject", "person:lead", "d-2")
-        final_dir = tmp(self)
-        write(final_dir, phasedoc.file_name("eval", "2026-12-24T09:00:00Z"), phasedoc.render(last))
-        code, end, _ = phase(self, [*c.inputs, lesson, reject, rejected, final_dir / phasedoc.file_name("eval", "2026-12-24T09:00:00Z")], "2026-12-31T09:00:00Z")
-        self.assertEqual((len(done), end["proposed"]), (1, []))
-        self.assertEqual([g for g in end["gaps"] if g["text"] == SAME_GAP], [])                 # nothing waits: no gap
+        self.assertEqual([g for g in last["gaps"] if g["text"] == SAME_GAP], [])              # 6.1 P4: the decided note was applied in an earlier document: only one is named, so there is nothing to name
+        self.assertEqual([b for i in last["items"] for b in i.get("beside", []) if b["label"] == "Also about this item"], [])
 
     def test_a_lesson_names_the_kind_of_the_existing_item_and_an_entry_for_another_kind_does_not_allow_it(self):
         plan, _ = document(self, "plans", [("LIM-0001", "limit", "At most three a week.", MEASURE), ("PLN-0001", "item", "Do it.")])

@@ -786,7 +786,7 @@ class Build:
         self.fill_gaps()
 
     def name_same_item(self):
-        """Revision 6 (6.1 P3, P4): where two or more notes made from lessons (waiting, applied in this document, or applied earlier and still carried)
+        """Revision 6 (6.1 P3, P4): where two or more notes made from lessons (waiting, or applied in THIS document: a note applied in an earlier document is an item like any other)
         concern the same item of this document, each carries a `beside` row `Also about this item` naming the others (`id`: the other note's ID in this
         document, `text`: its text, no `input`), made afresh for each document and never carried. The document holds ONE gap for a person while at least
         one of them still waits; its `items` are the note IDs. The item a note concerns is the item its lesson names in `concerns` as `eval:<ID>`.
@@ -797,7 +797,7 @@ class Build:
         about = {}
         for ident, found in sorted(self.note_from.items()):
             note = self.items.get(ident)
-            if note is None:
+            if note is None or not (ident in self.proposed or ident in self.also):       # waiting, or applied in THIS document (6.1 P4, narrowed)
                 continue
             for entry in found["concerns"]:
                 token, _, target = entry.partition(":")

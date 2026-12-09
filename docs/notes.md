@@ -489,7 +489,7 @@ lower-case ledger key and is left as it is, so that no earlier document changes.
 The rulings P1 to P9 of HUB's `docs/revision-6.md`, section 10. EVAL hands `records.counts` the kinds of the existing items a lesson names in `concerns` (the note's own kind
 where it names none); the `Also about this item` rows are `{label, id, text}` with the other note's ID and no `input`, made afresh for each document, and the gap stays only
 while a note of them waits; a decision that is not whole is `unused` with a fault and no `read` row (the problem is quoted unless it holds a clock time or a path of the hostile
-record, then it points at `eval record check`). A note carried from an earlier document whose lesson is not handed in again has no `concerns` to read and is not named. This answers
+record, then it points at `eval record check`). P4 was narrowed by HUB: only notes waiting or applied in THIS document are named; a note applied in an earlier document is no longer named. This answers
 finding 6 of 0.4.0 (the `input` of those rows). A document made with no list is what 0.4.0 wrote; the examples moved only in the version and what it hashes.
 
 ## Where the spec was followed exactly
