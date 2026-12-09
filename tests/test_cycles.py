@@ -55,11 +55,11 @@ class Cycles(Base):
             self.assertEqual(len(last), 1)
             self.assertEqual(last[0]["id"], row)                         # the ledger's row, cited by its row (no key)
             self.assertRegex(last[0]["input"], "^[0-9a-f]{64}$")
-        self.assertEqual(beside(data, ALL[4], "Last time")[0]["text"], "not-done: stated; intent cannot tell: stated")
-        self.assertEqual(beside(data, ALL[0], "Last time")[0]["text"], "done: stated; intent cannot tell: stated")
+        self.assertEqual(beside(data, ALL[4], "Last time")[0]["text"], "not-done: stated, intent cannot tell: stated")
+        self.assertEqual(beside(data, ALL[0], "Last time")[0]["text"], "done: stated, intent cannot tell: stated")
         work = phasedoc.text_above(text).split("### How to read this")[0]
         self.assertIn(f"{ALL[4]}: Outcome: not-done", work)
-        self.assertRegex(work, rf"(?m)^{ALL[4]}: .*Last time: not-done: stated(;|$)")     # one line under the table, never a column
+        self.assertRegex(work, rf"(?m)^{ALL[4]}: .*Last time: not-done: stated, intent cannot tell: stated$")     # one line under the table, never a column
 
     def test_the_score_is_beside_the_row_so_it_never_moves_the_rows_hash(self):
         # `beside` is outside the item's hash: a row that shows last time's score is byte-identical as an item
@@ -114,7 +114,7 @@ class Cycles(Base):
         text = self.ledger.read_text(encoding="utf-8")
         older = write(self.out, "older.toml", text.replace("2026-12-11T10:00:00Z", "2026-12-09T10:00:00Z").replace('score = "done"', 'score = "partly"'))
         _, data, _ = self.second([self.ledger, older])
-        self.assertEqual(beside(data, ALL[0], "Last time")[0]["text"], "done: stated; intent cannot tell: stated")
+        self.assertEqual(beside(data, ALL[0], "Last time")[0]["text"], "done: stated, intent cannot tell: stated")
         self.assertTrue(any(r.get("role") == "earlier" and r["name"] == "older.toml" for r in data["unused"]))
 
     def test_a_reworded_item_changes_its_row_and_only_its_row_and_its_old_score_says_so(self):

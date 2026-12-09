@@ -43,7 +43,7 @@ class Content(unittest.TestCase):
     def handed(self, data, row):
         """What was handed in for a row, `Label: text`: its `beside` rows, but the one that says nothing was and last time's score."""
         item = next(i for i in data["items"] if i["id"] == row)
-        return [f"{r['label']}: {r['text']}" for r in item.get("beside", []) if r["label"] in ("Outcome", "Evidence", "Issue")]
+        return [f"{r['label']}: {r['text']}" for r in item.get("beside", []) if r["label"].split(" (")[0] in ("Outcome", "Evidence", "Issue")]
 
     def last_time(self, data, row):
         return [r for r in next(i for i in data["items"] if i["id"] == row).get("beside", []) if r["label"] == "Last time"]
@@ -55,7 +55,7 @@ class Content(unittest.TestCase):
         results = [t.split(":")[1].strip() for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"]) if t.startswith("Outcome")]
         self.assertEqual(sorted(results), sorted(["done"] * 5 + ["done-differently", "partly", "not-done", "not-applicable"]))
         none = next(g for g in self.one["gaps"] if g["id"] == "GAP-none")
-        self.assertEqual(none["items"], ["ROW-plans-PLN-0010"])            # PLN-0009 has a line of the owner's text beside it
+        self.assertEqual(none["items"], ["ROW-plans-PLN-0009", "ROW-plans-PLN-0010"])            # PLN-0009 has a line of the owner's text beside it and no outcome
         self.assertEqual(sum(t.startswith("Issue") for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"])), 1)
         self.assertTrue(any(g["id"].startswith("GAP-issue-plans-") for g in self.one["gaps"]))
 
@@ -65,9 +65,9 @@ class Content(unittest.TestCase):
         self.assertEqual(phasedoc.legend_lines(text), 76)                      # printed after the work, never counted
 
     def test_the_lengths_are_reported_never_cut_to(self):
-        """Sections 1 to 5 are 103 and 114 lines (they were 123 and 126 while a row said its request and its output again, and 91 before the intent grade; three screens by the checker's count: a note);
+        """Sections 1 to 5 are 105 and 115 lines (they were 103 before two outcomes on a row each said their record and date; they were 123 and 126 while a row said its request and its output again, and 91 before the intent grade; three screens by the checker's count: a note);
         every row and measure is still marked."""
-        for cycle, name, lines in ((ONE, "EVAL_20261210T090000Z.md", 103), (TWO, "EVAL_20261217T090000Z.md", 114)):
+        for cycle, name, lines in ((ONE, "EVAL_20261210T090000Z.md", 105), (TWO, "EVAL_20261217T090000Z.md", 115)):
             text = (cycle / name).read_text(encoding="utf-8")
             self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (lines, 3))
             data = phasedoc.parse(cycle / name)[0]
@@ -93,7 +93,7 @@ class Content(unittest.TestCase):
         found = self.handed(self.two, "ROW-plans-PLN-0003")
         self.assertEqual(found[0], "Outcome: done-differently (written against: Remove accounts that nobody claims.): Disabled first, not removed.")
         self.assertEqual([r["text"] for r in self.last_time(self.two, "ROW-plans-PLN-0003")],
-                         ["done-differently: Disabled first, not removed.; intent meets intent: Accounts that nobody claims can no longer be used, which is "
+                         ["done-differently: Disabled first, not removed. intent meets intent: Accounts that nobody claims can no longer be used, which is "
                           "what the goal asks. (reworded since)"])
         self.assertEqual(self.two["revised_from"]["name"], "EVAL_20261210T090000Z.md")
         self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in self.two["changes"]],

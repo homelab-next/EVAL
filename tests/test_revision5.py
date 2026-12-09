@@ -159,7 +159,7 @@ class OneGapManyItems(Base):
                                            for n in range(1, 7)])
         _, data, text = phase(self, [path])
         gaps = {g["id"]: g for g in data["gaps"]}
-        self.assertEqual(gaps["GAP-none"]["text"], "nothing was handed in for these rows")
+        self.assertEqual(gaps["GAP-none"]["text"], "no outcome was handed in for these rows")
         self.assertEqual(len(gaps["GAP-none"]["items"]), 6)
         self.assertEqual(gaps["GAP-novalue"]["text"], "no value was recorded for these measures")
         self.assertEqual(gaps["GAP-novalue"]["items"], ["MEAS-plans-M-01", "MEAS-plans-M-02", "MEAS-plans-M-03"])

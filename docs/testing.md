@@ -10,7 +10,7 @@ does not, those tests are skipped cleanly and the suite still means something: t
 
 | File | What it holds |
 |---|---|
-| `test_spine.py` | each vendored file of `evallib/spine/` equals HUB's, the registry a consistent part of HUB's and `contract-17.md` equal to HUB's while the revision and patch agree (HUB's rule, `adopting.md` section 10; `contract.md` is not copied), `describe`'s `phase` block equals HUB's registry entry for `eval`, `part17_revision` is 5 and `part17_patch` 2, only the standard library is imported |
+| `test_spine.py` | each vendored file of `evallib/spine/` equals HUB's, the registry a consistent part of HUB's and `contract-17.md` equal to HUB's while the revision and patch agree (HUB's rule, `adopting.md` section 10; `contract.md` is not copied), `describe`'s `phase` block equals HUB's registry entry for `eval`, `part17_revision` is 6 and `part17_patch` 2, only the standard library is imported |
 | `test_phase.py` | the phase spec row by row: rows, what is beside them, measures, the legend, gaps, plug and play, replay, input order, arguments, exit codes; a grep that no output holds a filled score |
 | `test_cycles.py` | last time's score beside each row (`beside`, cited `<row>#<key>`); a score, outcome or issue moves no item's hash and makes no change; one change with several causes; not handed in again is not taken back; the second call changes nothing |
 | `test_supersede.py` | HUB's supersede example: an outcome written against the superseded plan beside the new item that rests on the old one, or under a gap with the `not_carried` reason |

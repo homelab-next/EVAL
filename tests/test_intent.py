@@ -91,10 +91,17 @@ class Intent(Base):
         self.assertEqual(labels(row(self.data, 2), "Intent"), [("Intent", "criteria CRT-0001 (plans): Every thing is done once.")])
 
     def test_where_nothing_gives_the_intent_a_gap_lists_the_row_and_no_row_pretends(self):
-        self.assertEqual(labels(row(self.data, 3), "Intent"), [])
-        gap = next(g for g in self.data["gaps"] if g["id"] == "GAP-nointent")
+        """6.2: a row with no outcome is named once, by `GAP-none`; `GAP-nointent` names only rows that HAVE an outcome and no intent."""
+        _, data, _ = phase(self, [self.plan, self.goal_path, self.c.outcomes])
+        self.assertEqual(labels(row(data, 3), "Intent"), [])
+        gap = next(g for g in data["gaps"] if g["id"] == "GAP-nointent")
         self.assertEqual((gap["items"], gap["for"]), (["ROW-plans-PLN-0003"], "person"))
         self.assertIn("no intent was handed in for these rows", gap["text"])
+        none = next((g for g in data["gaps"] if g["id"] == "GAP-none"), {"items": []})
+        self.assertEqual(set(gap["items"]) & set(none["items"]), set())               # one fact, one gap
+        self.assertEqual(next(g for g in self.data["gaps"] if g["id"] == "GAP-none")["items"],
+                         [f"ROW-plans-PLN-{n:04d}" for n in range(1, 4)])                 # with no outcome handed in, every row is in the first gap
+        self.assertFalse([g for g in self.data["gaps"] if g["id"] == "GAP-nointent"])     # and none in the second
 
     def test_the_plan_beside_a_row_is_about_that_row_and_a_limit_that_names_no_item_is_listed_once(self):
         self.assertEqual(labels(row(self.data, 1), "Plan"), [("Plan", "module HUNT, role Analyst")])

@@ -83,7 +83,7 @@ class Rows(Base):
         self.assertNotIn("*Nothing handed in*", "".join(self.text.split("\n**From plans**")[1].split("*Nothing handed in*")[0]))
         gaps = {g["id"]: g for g in self.data["gaps"]}
         self.assertEqual(gaps["GAP-none"]["for"], "person")
-        self.assertEqual(gaps["GAP-none"]["text"], "nothing was handed in for these rows")
+        self.assertEqual(gaps["GAP-none"]["text"], "no outcome was handed in for these rows")
         self.assertEqual(gaps["GAP-none"]["items"], ["ROW-plans-PLN-0009", "ROW-plans-PLN-0010"])      # ONE gap, many items
         section5 = self.text.split("## 5. Gaps")[1].split("## 6.")[0]
         self.assertNotIn("GAP-none", section5)             # a gap for a person is listed once, in section 2

@@ -446,7 +446,7 @@ not weigh `Scored by the method` or the text lines. `eval check` never compares 
    `under` or `rests_on`); the rest are listed once (see below).
 5. **Texts in a folder are not placed.** The spine reads a text file inside a folder only as part of the folder's hash; EVAL cannot lay its lines. A text must be
    handed in on its own. The match on an ID is by token: a line that names `PLN-0009` in passing is laid beside that row.
-6. **Last time's grade is shown.** `Last time` is `<score>: <reason>; intent <word>: <intent_why>` where the earlier filled ledger has an `intent`.
+6. **Last time's grade is shown.** `Last time` is `<score>: <reason>, intent <word>: <intent_why>` (patch 2 of revision 6 joins them with a comma, or a space after a reason that ends in a stop, so the intent grade is part of `Last time`'s part) where the earlier filled ledger has an `intent`.
 7. **A ledger that gives the grade gives it everywhere.** A correction row must carry its own `intent` once any row has one, or the check says the piece of
    work has none. An older ledger is one note, not a problem.
 8. **A model's own score** (`by model:...`) is laid beside the row exactly as a person's: EVAL does not weigh who said it.
@@ -491,6 +491,20 @@ where it names none); the `Also about this item` rows are `{label, id, text}` wi
 while a note of them waits; a decision that is not whole is `unused` with a fault and no `read` row (the problem is quoted unless it holds a clock time or a path of the hostile
 record, then it points at `eval record check`). P4 was narrowed by HUB: only notes waiting or applied in THIS document are named; a note applied in an earlier document is no longer named. This answers
 finding 6 of 0.4.0 (the `input` of those rows). A document made with no list is what 0.4.0 wrote; the examples moved only in the version and what it hashes.
+
+## Revision 6, patch 2 (0.4.2)
+
+HUB's two rulings (`part17_patch: 2`): the spine keeps the document's own `made_at` whole when it sets strings aside, and the same-item gap reads
+`these concern <ID> and may not all be wanted` with `closes` `decide which of them is wanted; deciding one does not decide the other` (`<ID>` the item the notes concern;
+one gap for each such item, and EVAL only names items of its own document). Four fixes from a person reading the second cycle of HUB's walk:
+
+1. **Words from the earlier cycle sit under `Last time`.** The intent grade of the earlier ledger is no longer a bare part after `Last time` (`Last time: unknown, intent cannot tell: no outcome was handed in`).
+   A row carried from an earlier guide (its record not handed in again) is carried as it was, word for word, because 17.8 holds carried rows equal to the earlier document.
+2. **Two outcomes on one row** name their record and the date (`Outcome (out-c2-1, 2027-01-04): done`), newest first, each followed by its own `Evidence`. A row with one outcome says `Outcome` as before.
+3. **The plan's own records**: words said twice by two of the plan's records are one `Plan's record (<record>, <record>): ...` part, naming both; different words stay apart.
+4. **One fact, one gap.** `GAP-none` now holds every row with no outcome (`no outcome was handed in for these rows`), including a row that has only an issue or a line of text.
+   `GAP-nointent` holds only rows that HAVE an outcome and no intent text beside them (`no intent was handed in for these rows, which have an outcome`). No row is in both.
+   The lane `Nothing handed in` and the first line of the guide still count a row as handed in when it has any outcome, issue or text.
 
 ## Where the spec was followed exactly
 

@@ -1,6 +1,7 @@
 """Revision 6 of part 17 for EVAL: a decision about a lesson counts when its maker was allowed to make it by a list a person issued, at the level in
 force; a person's decision always counts; the lessons that concern one item are named beside each other and are ONE gap for a person.
 EVAL scores nothing, delegated or not: an accepted lesson changes no row and no score."""
+import re
 import json
 import unittest
 
@@ -8,7 +9,7 @@ from evallib.spine import phasedoc, records
 from .support import T1, T2, Base, phase, tmp, write
 from .test_revision5 import MEASURE, document
 
-SAME_GAP = "these concern the same item and may not all be wanted"
+SAME_GAP = re.compile(r"these concern (\S+) and may not all be wanted")
 
 
 def q(value):
@@ -163,9 +164,11 @@ class Delegation(Base):
             also = [b for b in note.get("beside", []) if b["label"] == "Also about this item"]
             self.assertEqual(len(also), 1)
             self.assertEqual(also[0], {"label": "Also about this item", "id": other["id"], "text": other["text"]})      # 6.1 P3: no `input`
-        gaps = [g for g in data["gaps"] if g["text"] == SAME_GAP]
+        gaps = [g for g in data["gaps"] if SAME_GAP.fullmatch(g["text"])]
         self.assertEqual(len(gaps), 1)
         self.assertEqual((gaps[0]["for"], sorted(gaps[0]["items"])), ("person", sorted(n["id"] for n in notes)))
+        self.assertEqual(gaps[0]["text"], f"these concern {row} and may not all be wanted")                      # 6.2 Q2: the item is named
+        self.assertEqual(gaps[0]["closes"], "decide which of them is wanted; deciding one does not decide the other")
         self.assertEqual(len(data["proposed"]), 2)                       # EVAL chooses nothing
         self.assertEqual(phasedoc.check(write(tmp(self), phasedoc.file_name("eval", T1), text), [*c.inputs, lesson]), ([], []))
 
@@ -182,12 +185,12 @@ class Delegation(Base):
         code, data, _ = phase(self, [*c.inputs, lesson, reject, mine], T2)
         self.assertEqual(len(data["proposed"]), 1)
         self.assertEqual(data["proposed"][0]["cause"]["id"], "PRP-0102")
-        self.assertEqual(len([g for g in data["gaps"] if g["text"] == SAME_GAP]), 1)          # the decision applied in this document is still named beside the waiting one
+        self.assertEqual(len([g for g in data["gaps"] if SAME_GAP.fullmatch(g["text"])]), 1)          # the decision applied in this document is still named beside the waiting one
         later = tmp(self)
         write(later, phasedoc.file_name("eval", T2), phasedoc.render(data))
         code, last, _ = phase(self, [*c.inputs, lesson, reject, later / phasedoc.file_name("eval", T2)], "2026-12-24T09:00:00Z")
         self.assertEqual(len(last["proposed"]), 1)                                              # still waiting: deciding one did not decide the other
-        self.assertEqual([g for g in last["gaps"] if g["text"] == SAME_GAP], [])              # 6.1 P4: the decided note was applied in an earlier document: only one is named, so there is nothing to name
+        self.assertEqual([g for g in last["gaps"] if SAME_GAP.fullmatch(g["text"])], [])              # 6.1 P4: the decided note was applied in an earlier document: only one is named, so there is nothing to name
         self.assertEqual([b for i in last["items"] for b in i.get("beside", []) if b["label"] == "Also about this item"], [])
 
     def test_a_lesson_names_the_kind_of_the_existing_item_and_an_entry_for_another_kind_does_not_allow_it(self):
@@ -226,7 +229,7 @@ class Delegation(Base):
         c = self.case()
         lesson, _ = self.lessons("PRP-0101", "PRP-0102")
         _, data, _ = phase(self, [*c.inputs, lesson])
-        self.assertEqual([g for g in data["gaps"] if g["text"] == SAME_GAP], [])
+        self.assertEqual([g for g in data["gaps"] if SAME_GAP.fullmatch(g["text"])], [])
         self.assertEqual([b for i in data["items"] for b in i.get("beside", []) if b["label"] == "Also about this item"], [])
 
 

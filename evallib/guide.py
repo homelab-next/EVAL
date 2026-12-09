@@ -48,10 +48,11 @@ RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1,
         L_METHOD: 5, L_TEXT: 6}      # the order of the rows beside an item (an Evidence row follows its Outcome)
 INTENT_KINDS = ("goal", "effect", "objective", "criteria")      # the kinds of item that say what work is for (none of them is work)
 INTENT_DEPTH = 8                    # how far up through rests_on, under and group the intent is followed
-NO_INTENT = "no intent was handed in for these rows"
+NO_INTENT = "no intent was handed in for these rows, which have an outcome"
 
 L_ALSO = "Also about this item"
-SAME_ITEM = "these concern the same item and may not all be wanted"
+SAME_ITEM = "these concern {} and may not all be wanted"       # {} is the ID of the item they concern
+SAME_CLOSES = "decide which of them is wanted; deciding one does not decide the other"
 NO_KIND = "measure {} does not say whether it measures performance or effectiveness"
 
 
@@ -60,6 +61,15 @@ NO_KIND = "measure {} does not say whether it measures performance or effectiven
 def change_of(item):
     """The `Change` word of a lesson (its `shown` row of that label), or None."""
     return next((r["text"] for r in item.get("shown") or [] if isinstance(r, dict) and r.get("label") == "Change" and isinstance(r.get("text"), str)), None)
+
+
+def kind_of(label):
+    """The word of a `beside` label without the record and date a part may name: `Outcome (out-1, 2027-01-04)` is an `Outcome`."""
+    label = str(label)
+    for word in ("Outcome", PLAN_RECORD):
+        if label.startswith(word + " ("):
+            return word
+    return label
 
 
 def _h12(*parts):
@@ -289,8 +299,14 @@ class Build:
                           "cause": {"kind": "upstream-item", "input": inp.sha256, "id": iid, "name": inp.name}}
         if item.get("lane") == LANE_PLAN:         # the plan lists the item as done by a record: kept as its lane, never read as a score
             self.rows[rid]["plan_lane"] = LANE_PLAN
-            self.rows[rid]["plan_beside"] = [{"label": PLAN_RECORD, "text": b["text"], "input": inp.sha256}
-                                             for b in item.get("beside") or [] if isinstance(b, dict) and isinstance(b.get("text"), str)]
+            said = {}                                    # the same words from two records are one part, naming both records
+            for b in item.get("beside") or []:
+                if isinstance(b, dict) and isinstance(b.get("text"), str):
+                    names = said.setdefault(b["text"], [])
+                    if isinstance(b.get("id"), str) and b["id"] not in names:
+                        names.append(b["id"])
+            self.rows[rid]["plan_beside"] = [{"label": f"{PLAN_RECORD} ({', '.join(names)})" if names else PLAN_RECORD, "text": text, "input": inp.sha256}
+                                             for text, names in said.items()]
 
     def add_measure(self, lib, measure, rest, cause, item_sha=None):
         rid = self.measures.get(measure["id"]) or measure_id(lib, measure["id"])
@@ -534,11 +550,13 @@ class Build:
                                     "no item this guide holds" + (f"; {placed} are laid beside their rows" if placed else "")})
 
     # ---- what was handed in: it goes BESIDE its row (`beside`, not in the row's hash)
-    def lay(self, rid, label, text, inp, ident=None, order=0):
+    def lay(self, rid, label, text, inp, ident=None, order=0, newest=None):
+        """`newest`: the place of an outcome among the outcomes of its row, newest first; it comes before the input's hash in the order."""
         row = {"label": label, "text": text, "input": inp.sha256}
         if isinstance(ident, str) and ident:
             row["id"] = ident
-        self.beside.setdefault(rid, []).append((RANK[label], inp.sha256, order, row))
+        key = inp.sha256 if newest is None else f"{newest:04d}"
+        self.beside.setdefault(rid, []).append((RANK[kind_of(label)], key, order, row))
 
     def targets(self, lib, iid, sha):
         """(the guide rows a record written against a plan item belongs beside, whether the item's wording is the same as when it was
@@ -564,6 +582,7 @@ class Build:
         return [rid], same, None if same else self.written_against(lib, sha), None
 
     def read_outcomes(self):
+        found = {}                   # row ID -> the outcome records written against it: (made_at, input, record, the words)
         for inp, rec in sorted(self.loaded.records(records.OUTCOME), key=lambda p: p[0].sha256):
             if records.problems(rec):
                 self.unused.append({"name": inp.name, "fault": True,
@@ -589,14 +608,20 @@ class Build:
             if rec.get("what"):
                 said += f": {rec['what']}"
             for rid in rows:
-                self.lay(rid, "Outcome", said, inp, rec.get("id"), 0)
-                self.lay(rid, "Evidence", _evidence_text(rec.get("evidence", [])), inp, rec.get("id"), 1)
+                found.setdefault(rid, []).append((str(rec.get("made_at") or ""), inp, rec, said))
                 for number, value in enumerate(rec.get("values", [])):       # a score the method gave its own work: laid beside, never redone
                     self.lay(rid, L_METHOD, fit(f"by {rec['by']}: measure {value.get('measure')} is {value.get('value')}"
                                                 + (f" {value['unit']}" if value.get("unit") else "")
                                                 + (f" ({value['how']})" if value.get("how") else "")), inp, rec.get("id"), number)
             for number, value in enumerate(rec.get("values", [])):
                 self.lay_value(value.get("measure"), value.get("value"), value.get("unit"), inp, number, rec.get("id"))
+        for rid, held in sorted(found.items()):
+            held.sort(key=lambda h: (h[0], h[1].sha256), reverse=True)          # newest first
+            for number, (made_at, inp, rec, said) in enumerate(held):
+                # two or more outcomes on one row: each names its record and the date it was made, so they can be told apart
+                label = "Outcome" if len(held) == 1 else f"Outcome ({rec.get('id')}, {made_at[:10]})"
+                self.lay(rid, label, said, inp, rec.get("id"), 2 * number, newest=number)
+                self.lay(rid, "Evidence", _evidence_text(rec.get("evidence", [])), inp, rec.get("id"), 2 * number + 1, newest=number)
 
     def lay_value(self, measure, value, unit, inp, number, ident):
         rid = self.measures.get(measure)
@@ -664,7 +689,7 @@ class Build:
                     continue
                 said = str(r["score"]) + (f": {r['reason']}" if r.get("reason") else "")
                 if isinstance(r.get("intent"), str) and r["intent"].strip():
-                    said += f"; intent {r['intent']}" + (f": {r['intent_why']}" if r.get("intent_why") else "")
+                    said += (" " if said.rstrip()[-1:] in ".!?" else ", ") + f"intent {r['intent']}" + (f": {r['intent_why']}" if r.get("intent_why") else "")
                 was = next((i for i in self.old_items.values() if i["id"] == r["row"] and i.get("sha256") == (r.get("row_sha256") or r.get("item_sha256"))), None)
                 if was and was.get("text") != self.rows[r["row"]]["text"]:
                     said += " (reworded since)"
@@ -712,7 +737,7 @@ class Build:
         for number, old in enumerate((self.old_items.get(rid) or {}).get("beside") or []):
             if old.get("label") == HANDED or old.get("input") in held or (old.get("label") == "Last time" and self.ledger_read):
                 continue
-            rows.append((RANK.get(old.get("label"), 3), old.get("input", ""), 100 + number, dict(old)))
+            rows.append((RANK.get(kind_of(old.get("label")), 3), old.get("input", ""), 100 + number, dict(old)))
         for number, row in enumerate(info.get("plan_beside") or []):
             rows.append((RANK[PLAN_RECORD], info["rest"]["input"], 50 + number, row))
         return [r for _, _, _, r in sorted(rows, key=lambda t: (t[0], t[1], t[2]))]
@@ -734,9 +759,9 @@ class Build:
         recorded value under `No value recorded`. An objective has none."""
         if info.get("plan_lane") == LANE_PLAN:
             return LANE_PLAN
-        if info["kind"] == "row" and not any(r["label"] in HANDED_IN for r in beside):
+        if info["kind"] == "row" and not any(kind_of(r["label"]) in HANDED_IN for r in beside):
             return LANE_NONE
-        if info["kind"] == "measure-row" and not any(r["label"] == "Outcome" for r in beside):
+        if info["kind"] == "measure-row" and not any(kind_of(r["label"]) == "Outcome" for r in beside):
             return LANE_NOVALUE
         return None
 
@@ -804,7 +829,7 @@ class Build:
                 if self.module_of(token) == TOKEN and target in self.items and target != ident:
                     about.setdefault(target, []).append(ident)
                     break
-        named, waiting = [], False
+        groups = []
         for target, notes in sorted(about.items()):
             if len(notes) < 2:
                 continue
@@ -812,11 +837,11 @@ class Build:
                 mine = list(self.items[ident].get("beside") or [])
                 mine += [{"label": L_ALSO, "id": other, "text": self.items[other]["text"]} for other in notes if other != ident]
                 self.items[ident] = {**self.items[ident], "beside": mine}
-            named += notes
-            waiting = waiting or any(self.items[n]["state"] == "proposed" for n in notes)
-        if named and waiting:
-            self.gaps.append({"id": "GAP-sameitem", "text": SAME_ITEM, "closes": "a person says which of them are wanted; deciding one does not decide the other",
-                              "for": "person", "items": sorted(named)})
+            if any(self.items[n]["state"] == "proposed" for n in notes):
+                groups.append((target, sorted(notes)))
+        for target, notes in groups:         # one gap for each item the rows concern, the item named in its words
+            self.gaps.append({"id": "GAP-sameitem" if len(groups) == 1 else _plain_id("GAP-sameitem-", target),
+                              "text": SAME_ITEM.format(target), "closes": SAME_CLOSES, "for": "person", "items": notes})
 
     def change_causes(self, rid, old, new):
         """Why a guide row changed, as a list (the first is the `cause`, the rest are `also`): the plan's wording, or each document
@@ -839,13 +864,13 @@ class Build:
         bare, bare_targets, no_value, no_kind, no_intent = [], [], [], [], []
         for item in sorted(items.values(), key=lambda i: i["id"]):
             if item["kind"] == "row" and live(item):
-                if not any(r.get("label") in HANDED_IN for r in item.get("beside") or []):
-                    bare.append(item["id"])
-                if not any(r.get("label") == L_INTENT for r in item.get("beside") or []):
-                    no_intent.append(item["id"])
+                if not any(kind_of(r.get("label")) == "Outcome" for r in item.get("beside") or []):
+                    bare.append(item["id"])                    # a row with no outcome is named here, once
+                elif not any(r.get("label") == L_INTENT for r in item.get("beside") or []):
+                    no_intent.append(item["id"])               # a row that has an outcome and no intent text is named here only
             elif item["kind"] == "measure-row" and live(item):
                 m = item.get("measure") or {}
-                if not any(r.get("label") == "Outcome" for r in item.get("beside") or []):
+                if not any(kind_of(r.get("label")) == "Outcome" for r in item.get("beside") or []):
                     no_value.append(item["id"])
                 if m and m.get("kind") is None:
                     no_kind.append(item["id"])
@@ -858,7 +883,7 @@ class Build:
                 ("GAP-targets", bare_targets, "no target a value can be held against: a person reads the words beside the value where "
                  "the target is in words, and a document gives the others one", "a person reads the words; a document gives the others one"),
                 ("GAP-novalue", no_value, "no value was recorded for these measures", "hand in an outcome or a Strat2Task-style outcome that records a value"),
-                ("GAP-none", bare, "nothing was handed in for these rows", "hand in an outcome"),
+                ("GAP-none", bare, "no outcome was handed in for these rows", "hand in an outcome"),
                 ("GAP-nointent", no_intent, NO_INTENT,
                  "hand in the goal, effect or objective document its plan item rests on, or a Strat2Task-style document that names the task's objective")):
             if found:
@@ -914,7 +939,7 @@ class Build:
         objectives = [i for i in self.items.values() if i["kind"] == "objective" and i["state"] == "current"]
         if not rows and not measures and not objectives:
             return "Nothing to score yet: hand in the phase documents that were acted on, then the outcomes and issues; nobody has scored."
-        empty = [i for i in rows if not any(r.get("label") in ("Outcome", "Issue", L_TEXT) for r in i.get("beside") or [])]
+        empty = [i for i in rows if not any(kind_of(r.get("label")) in ("Outcome", "Issue", L_TEXT) for r in i.get("beside") or [])]
         parts = f"{len(rows)} rows" + (f", {len(measures)} measures" if measures else "") \
             + (f", {len(objectives)} objective" + ("s" if len(objectives) != 1 else "") if objectives else "")
         if rows and len(empty) == len(rows):
