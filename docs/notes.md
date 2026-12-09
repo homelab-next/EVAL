@@ -500,8 +500,8 @@ one gap for each such item, and EVAL only names items of its own document). Four
 
 1. **Words from the earlier cycle sit under `Last time`.** The intent grade of the earlier ledger is no longer a bare part after `Last time` (`Last time: unknown, intent cannot tell: no outcome was handed in`).
    A row carried from an earlier guide (its record not handed in again) is carried as it was, word for word, because 17.8 holds carried rows equal to the earlier document.
-2. **Two outcomes on one row** name their record and the date (`Outcome (out-c2-1, 2027-01-04): done`), newest first, each followed by its own `Evidence`. A row with one outcome says `Outcome` as before.
-3. **The plan's own records**: words said twice by two of the plan's records are one `Plan's record (<record>, <record>): ...` part, naming both; different words stay apart.
+2. **Two outcomes on one row** name their record and the date at the start of the text, the label staying plain (`Outcome: out-c2-1, 2027-01-04: done`; a label is at most 40 characters), newest first, each followed by its own `Evidence`. A row with one outcome says `Outcome` as before.
+3. **The plan's own records**: words said twice by two of the plan's records are one part `Plan's record: <record>, <record>: ...`, naming both; different words stay apart. A row never says the same label and words twice (a carried part equal to one handed in now is said once).
 4. **One fact, one gap.** `GAP-none` now holds every row with no outcome (`no outcome was handed in for these rows`), including a row that has only an issue or a line of text.
    `GAP-nointent` holds only rows that HAVE an outcome and no intent text beside them (`no intent was handed in for these rows, which have an outcome`). No row is in both.
    The lane `Nothing handed in` and the first line of the guide still count a row as handed in when it has any outcome, issue or text.

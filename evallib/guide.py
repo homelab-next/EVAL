@@ -305,7 +305,7 @@ class Build:
                     names = said.setdefault(b["text"], [])
                     if isinstance(b.get("id"), str) and b["id"] not in names:
                         names.append(b["id"])
-            self.rows[rid]["plan_beside"] = [{"label": f"{PLAN_RECORD} ({', '.join(names)})" if names else PLAN_RECORD, "text": text, "input": inp.sha256}
+            self.rows[rid]["plan_beside"] = [{"label": PLAN_RECORD, "text": f"{', '.join(names)}: {text}" if names else text, "input": inp.sha256}
                                              for text, names in said.items()]
 
     def add_measure(self, lib, measure, rest, cause, item_sha=None):
@@ -619,8 +619,9 @@ class Build:
             held.sort(key=lambda h: (h[0], h[1].sha256), reverse=True)          # newest first
             for number, (made_at, inp, rec, said) in enumerate(held):
                 # two or more outcomes on one row: each names its record and the date it was made, so they can be told apart
-                label = "Outcome" if len(held) == 1 else f"Outcome ({rec.get('id')}, {made_at[:10]})"
-                self.lay(rid, label, said, inp, rec.get("id"), 2 * number, newest=number)
+                if len(held) > 1:
+                    said = f"{rec.get('id')}, {made_at[:10]}: {said}"
+                self.lay(rid, "Outcome", said, inp, rec.get("id"), 2 * number, newest=number)
                 self.lay(rid, "Evidence", _evidence_text(rec.get("evidence", [])), inp, rec.get("id"), 2 * number + 1, newest=number)
 
     def lay_value(self, measure, value, unit, inp, number, ident):
@@ -740,7 +741,12 @@ class Build:
             rows.append((RANK.get(kind_of(old.get("label")), 3), old.get("input", ""), 100 + number, dict(old)))
         for number, row in enumerate(info.get("plan_beside") or []):
             rows.append((RANK[PLAN_RECORD], info["rest"]["input"], 50 + number, row))
-        return [r for _, _, _, r in sorted(rows, key=lambda t: (t[0], t[1], t[2]))]
+        said, out = set(), []
+        for _, _, _, row in sorted(rows, key=lambda t: (t[0], t[1], t[2])):
+            if (row.get("label"), row.get("text")) not in said:        # the same label and words are said once on a row
+                said.add((row.get("label"), row.get("text")))
+                out.append(row)
+        return out
 
     def shown_of(self, info):
         """The `shown` rows of a guide row: Success only where a measure has a target, and Plan for a retired item (never more than four

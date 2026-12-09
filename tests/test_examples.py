@@ -1,5 +1,6 @@
 """The examples are made BY RUNNING the library (examples/make.py), and the committed copies are byte-for-byte what it makes."""
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -52,7 +53,7 @@ class Content(unittest.TestCase):
         self.assertEqual((len(self.kinds(self.one, "row")), len(self.kinds(self.one, "measure-row")), len(self.kinds(self.one, "objective"))),
                          (10, 3, 1))
         self.assertIsNone(self.one["revised_from"])
-        results = [t.split(":")[1].strip() for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"]) if t.startswith("Outcome")]
+        results = [re.sub(r"^[^:]*, \d{4}-\d\d-\d\d: ", "", t.split(": ", 1)[1]).split(":")[0].strip() for i in self.kinds(self.one, "row") for t in self.handed(self.one, i["id"]) if t.startswith("Outcome")]
         self.assertEqual(sorted(results), sorted(["done"] * 5 + ["done-differently", "partly", "not-done", "not-applicable"]))
         none = next(g for g in self.one["gaps"] if g["id"] == "GAP-none")
         self.assertEqual(none["items"], ["ROW-plans-PLN-0009", "ROW-plans-PLN-0010"])            # PLN-0009 has a line of the owner's text beside it and no outcome
@@ -65,9 +66,9 @@ class Content(unittest.TestCase):
         self.assertEqual(phasedoc.legend_lines(text), 76)                      # printed after the work, never counted
 
     def test_the_lengths_are_reported_never_cut_to(self):
-        """Sections 1 to 5 are 105 and 115 lines (they were 103 before two outcomes on a row each said their record and date; they were 123 and 126 while a row said its request and its output again, and 91 before the intent grade; three screens by the checker's count: a note);
+        """Sections 1 to 5 are 105 and 114 lines (they were 103 before two outcomes on a row each said their record and date; they were 123 and 126 while a row said its request and its output again, and 91 before the intent grade; three screens by the checker's count: a note);
         every row and measure is still marked."""
-        for cycle, name, lines in ((ONE, "EVAL_20261210T090000Z.md", 105), (TWO, "EVAL_20261217T090000Z.md", 115)):
+        for cycle, name, lines in ((ONE, "EVAL_20261210T090000Z.md", 105), (TWO, "EVAL_20261217T090000Z.md", 114)):
             text = (cycle / name).read_text(encoding="utf-8")
             self.assertEqual((phasedoc.screen_lines(text), phasedoc.screens(text)), (lines, 3))
             data = phasedoc.parse(cycle / name)[0]

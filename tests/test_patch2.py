@@ -6,7 +6,7 @@ import unittest
 
 from evallib import ledger
 from evallib.spine import phasedoc
-from .support import T1, T2, Base, fill_ledger, inproc, phase, tmp, write
+from .support import HUB, HUB_THERE, REGISTRY, T1, T2, Base, fill_ledger, inproc, phase, tmp, write
 from .test_phase import beside, beside_rows
 
 
@@ -42,12 +42,12 @@ class TwoOutcomes(Base):
               .replace('evidence = ["note:one"]', 'evidence = ["report:two"]'))
         self.assertNotEqual(old_id, new_id)
         _, data, text = phase(self, c.inputs, T2)
-        parts = [f"{r['label']}: {r['text']}" for r in beside_rows(data, "ROW-plans-PLN-0001") if r["label"].split(" (")[0] in ("Outcome", "Evidence")]
-        self.assertEqual(parts[0], f"Outcome ({new_id}, 2026-12-09): done")
-        self.assertEqual(parts[2], f"Outcome ({old_id}, 2026-12-03): not-done: No runbook.")
+        parts = [f"{r['label']}: {r['text']}" for r in beside_rows(data, "ROW-plans-PLN-0001") if r["label"] in ("Outcome", "Evidence")]
+        self.assertEqual(parts[0], f"Outcome: {new_id}, 2026-12-09: done")
+        self.assertEqual(parts[2], f"Outcome: {old_id}, 2026-12-03: not-done: No runbook.")
         self.assertEqual(parts[1].split(":")[0], "Evidence")
         self.assertEqual(parts[3], "Evidence: note:one")
-        self.assertIn(f"Outcome ({new_id}, 2026-12-09): done; Evidence:", text)
+        self.assertIn(f"Outcome: {new_id}, 2026-12-09: done; Evidence:", text)
         self.assertEqual(phasedoc.check(write(tmp(self), phasedoc.file_name("eval", T2), text), c.inputs)[0], [])
 
     def test_one_outcome_is_just_outcome(self):
@@ -70,9 +70,51 @@ class PlanRecord(Base):
         path = write(c.dir, "PLANS_20261202T090000Z.md", phasedoc.render(plan))
         _, out, text = phase(self, [path])
         found = [(r["label"], r["text"]) for r in beside_rows(out, "ROW-plans-PLN-0001")]
-        self.assertEqual(found, [("Plan's record (out-1, ROW-x-1)", "done"), ("Plan's record (out-3)", "done differently")])
-        self.assertEqual(text.count("Plan's record (out-1, ROW-x-1): done"), 1)
+        self.assertEqual(found, [("Plan's record", "out-1, ROW-x-1: done"), ("Plan's record", "out-3: done differently")])
+        self.assertEqual(text.count("Plan's record: out-1, ROW-x-1: done"), 1)
         self.assertEqual(phasedoc.check(write(c.dir, "EVAL_20261210T090000Z.md", text), [path])[0], [])
+
+
+@unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
+class BothCheckers(Base):
+    def test_long_record_ids_in_a_part_pass_the_library_checker_and_the_independent_one(self):
+        """A label is only the plain label (at most 40 characters); the record IDs and the date are the start of the text."""
+        import sys
+        sys.path.insert(0, str(HUB))
+        from hublib import lint, registry as hub_registry
+        table = hub_registry.load(REGISTRY).table()
+        c = self.case(outcomes=())
+        long_ids = ("out-19cd4dd4aaaaaaaaaaaa", "ROW-plans-STEP-0009-with-a-long-name")
+        items = [phasedoc.new_item("PLN-0001", "item", c.texts[0], rests_on=[], lane="Already done by record", beside=[
+            {"label": "Outcome", "id": long_ids[0], "text": "done", "input": "a" * 64}, {"label": "Scored", "id": long_ids[1], "text": "done", "input": "b" * 64}])]
+        data = {"library": "plans", "version": "0.1.0", "case": "C-1", "made_at": "2026-12-01T09:00:00Z", "items": items,
+                "headline": "One planned item.", "built_from": [], "revised_from": None}
+        plan, _ = phasedoc.prepare(data)
+        path = write(c.dir, "PLANS_20261202T090000Z.md", phasedoc.render(plan))
+        old = c.outcome(1, "not-done", what="No runbook.")
+        form = old.read_text(encoding="utf-8")
+        old_id = re.search(r'(?m)^id = "([^"]+)"', form).group(1)
+        old.unlink()
+        for name, day, ident, result in (("a.toml", "03", "out-" + "x" * 32, "not-done"), ("b.toml", "09", "out-" + "y" * 32, "done")):
+            write(c.outcomes, name, form.replace("2026-12-05", f"2026-12-{day}").replace(f'id = "{old_id}"', f'id = "{ident}"')
+                  .replace('result = "not-done"', f'result = "{result}"').replace('item]\nlibrary = "plans"\nid = "PLN-0001"', 'item]\nlibrary = "plans"\nid = "PLN-0001"'))
+        _, out, text = phase(self, [path, c.outcomes])
+        for row in beside_rows(out, "ROW-plans-PLN-0001"):
+            self.assertLessEqual(len(row["label"]), 40, row["label"])
+        self.assertIn("Plan's record: " + ", ".join(long_ids) + ": done", text)
+        guide = write(c.dir, "EVAL_20261210T090000Z.md", text)
+        self.assertEqual(phasedoc.check(guide, [path, c.outcomes])[0], [])
+        self.assertEqual(lint.check_with_inputs(guide, [str(path), str(c.outcomes)], table)[0], [])
+
+
+class SaidOnce(unittest.TestCase):
+    def test_no_row_of_the_examples_says_the_same_label_and_words_twice(self):
+        from .support import EXAMPLES
+        for cycle in ("cycle1", "cycle2"):
+            for guide in sorted((EXAMPLES / cycle).glob("EVAL_*.md")):
+                for item in phasedoc.parse(guide)[0]["items"]:
+                    said = [(b["label"], b["text"]) for b in item.get("beside", [])]
+                    self.assertEqual(len(said), len(set(said)), f"{guide.name} {item['id']}")
 
 
 class Gaps(Base):
