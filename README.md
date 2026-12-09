@@ -53,12 +53,14 @@ means, and the rules the scorer applies. The legend is not counted in the two sc
 
 ### The intent grade
 
-For every piece of work (a row for an item that is `acts: true`) the guide lays out, on that same row, four things side by side, each with where
-it came from (as `beside` rows, which are not in the row's hash): `Intent` (the goal the item serves and, where the documents handed in give it, the
-effect or objective behind that goal, in their own words, found through the item's `rests_on`, `under` and `group`; a Strat2Task-style tasking that
-names the task gives its objective), `Request` (the item's own text as planned), `Plan` (how it was to be done, from the plan item's own fields, such
-as its module, role and order, and the limits of its document) and `Output` (the outcome records handed in for it: result, what and evidence, as
-written). Where no document gives the intent, no row pretends: one gap, `no intent was handed in for these rows`, lists the rows; where no outcome
+For every piece of work (a row for an item that is `acts: true`) the guide holds four things side by side, and says each only once. The request is the
+row's own words (its `What` cell). The output is the `Outcome` and `Evidence` beside the row. Beside it the guide lays, each with where it came from
+(as `beside` rows, which are not in the row's hash): `Intent` (the goal the item serves and, where the documents handed in give it, the effect or
+objective behind that goal, in their own words, found through the item's `rests_on`, `under` and `group`; a Strat2Task-style tasking that names the
+task gives its objective) and `Plan` (what is about that row: the plan item's own module, role and order where the plan gives them, and a limit only
+when the limit names this item's ID in its text, `concerns`, `under` or `rests_on`). Limits that name no item bear on every row and are listed once, in
+the legend, under `Limits of the plan that bear on every row`, never per row. In a later cycle `Last time` shows the earlier `intent` word and its
+reason beside the earlier score. Where no document gives the intent, no row pretends: one gap, `no intent was handed in for these rows`, lists the rows; where no outcome
 was handed in, the row is under `Nothing handed in`. The legend states the grade once: `meets intent`, `partly meets intent`, `does not meet
 intent` and `cannot tell`, each with its criteria. **A piece of work can be `done` and still `does not meet intent`, and `done-differently` and
 `meets intent`: the two grades answer different questions.** The intent grade is the floor that always works, also when there is no measure at all;

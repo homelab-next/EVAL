@@ -112,7 +112,7 @@ The intent grade was added without a new schema number because it only adds two 
 ## What a guide does with a ledger
 
 Handed a filled ledger beside its next cycle, `eval phase` shows last time's score for each row as a `Last time` row of the row's `beside`
-(`<score>: <reason>`), outside the row's hash, so that a score never moves it. The `beside` row names the ledger's hash and cites the
+(`<score>: <reason>`, then `; intent <word>: <intent_why>` where the earlier ledger gave an `intent`), outside the row's hash, so that a score never moves it. The `beside` row names the ledger's hash and cites the
 ledger's row as `<row>#<key>` where it has a `key` (a correction) and `<row>` otherwise; an objective, which a ledger keeps under
 `[[objective]]`, is cited the same way (the registry's `citable` lists name both). Only the newest scored ledger is used; a row that
 a later row `replaces` is not shown. Revision 3 changed no key of the ledger. Revision 5 (E3) gave `item_sha256` its right meaning, the item's own hash

@@ -404,14 +404,11 @@ screen count is still only reported: nothing was cut or shortened, and every row
 Built from HUB's `docs/slice-2.md`, section 6, item 1 (the approved design). EVAL gives the method and the criteria; it never grades. A length or a
 screen count is only reported, and nothing was cut or shortened to meet one.
 
-**What it is.** For each piece of work (a `row`, so an item whose kind is `acts: true`) the guide lays, on the same row, four things as `beside` rows
-(not in the row's hash, each naming the input it came from): `Intent`, `Request`, `Plan`, `Output`. `Intent` is the goal, effect, objective or criteria
+**What it is.** For each piece of work (a `row`, so an item whose kind is `acts: true`) the guide lays, on the same row, four things, two of them as `beside` rows
+(not in the row's hash, each naming the input it came from): `Intent` and `Plan`; the request is the row's own cell and the output is its `Outcome` and `Evidence` (said once, not again; see "The designer's corrections"). `Intent` is the goal, effect, objective or criteria
 (kinds `goal`, `effect`, `objective`, `criteria`, which the registry says are not work) that the item reaches through `rests_on` (into a handed-in
 document), `under` and `group` (an ID of its own document), up to eight steps, nearest first, each in its own words with `<kind> <ID> (<module>): <text>`;
-a Strat2Task-style tasking whose `task.id` is the item's ID gives its `trace` objectives the same way. `Request` is the item's text. `Plan` is the plan
-item's own `shown` rows (its module, role and order, in PLANS' words) and `concerns`, and then one row for each limit of the plan document it is in. `Output`
-is each outcome handed in for the item, `<result>: <what>; evidence: <the evidence as written>` (the hashes are not shortened here, unlike the `Evidence`
-row). The legend holds the four words once, each with its criteria, and RULE-08 to RULE-11 (the two grades answer different questions: `done` and
+a Strat2Task-style tasking whose `task.id` is the item's ID gives its `trace` objectives the same way. `Plan` is the plan item's own `shown` rows (its module, role and order, in PLANS' words) and `concerns`, and a limit only where it names this item's ID. The legend holds the four words once, each with its criteria, and RULE-08 to RULE-11 (the two grades answer different questions: `done` and
 `does not meet intent`, `done-differently` and `meets intent`; the grade is the floor, given also where there is no measure; `intent_why` is required for
 three words; a method's own score is read, never redone). The ledger's `intent` and `intent_why` are checked for form only (`docs/ledger.md`).
 
@@ -444,18 +441,33 @@ not weigh `Scored by the method` or the text lines. `eval check` never compares 
 2. **The word IDs.** HUB's registry gives EVAL's word IDs the shape `WORD-(item|measure|objective)-[a-z-]+`, which has no `intent`. The intent words are
    `WORD-item-intent-meets-intent` (and `-partly-meets-intent`, `-does-not-meet-intent`, `-cannot-tell`): a word about an item. HUB's registry should add
    `intent` to the shape if the owner wants `WORD-intent-...`.
-3. **Duplication.** `Outcome` and `Evidence` are kept as they were, so `Output` repeats them, and `Request` repeats the row's own cell. The line under a
-   table grows by about two lines a row: sections 1 to 5 are 123 and 126 lines in the examples (91 before; the legend 66 lines, 51 before). That is
-   four screens by the checker's count instead of three, a note and no cut. Every line is also cut at 200 characters by the renderer, with a counted note
-   (the data holds the whole text).
-4. **Limits are the plan document's, all of them.** The plan does not say which limit bears on which step, so every limit of the document is laid beside
-   every row. With 20 limits and 100 rows that is 2,000 `Plan` rows.
+3. **Duplication: removed.** The row used to say its own text again as `Request` and its outcome and evidence again as `Output`; both entries are gone.
+4. **Limits.** The plan does not say which limit bears on which step, so a limit is laid beside a row only where it names the row's item ID (text, `concerns`,
+   `under` or `rests_on`); the rest are listed once (see below).
 5. **Texts in a folder are not placed.** The spine reads a text file inside a folder only as part of the folder's hash; EVAL cannot lay its lines. A text must be
    handed in on its own. The match on an ID is by token: a line that names `PLN-0009` in passing is laid beside that row.
-6. **Last time's grade is not shown.** `Last time` still shows the item score and its reason; the intent grade of the earlier ledger is not laid beside the row.
+6. **Last time's grade is shown.** `Last time` is `<score>: <reason>; intent <word>: <intent_why>` where the earlier filled ledger has an `intent`.
 7. **A ledger that gives the grade gives it everywhere.** A correction row must carry its own `intent` once any row has one, or the check says the piece of
    work has none. An older ledger is one note, not a problem.
 8. **A model's own score** (`by model:...`) is laid beside the row exactly as a person's: EVAL does not weigh who said it.
+
+## The designer's corrections (intent grade) and the family's pinning rule
+
+**A row says nothing twice.** No `Request` entry (the row's `What` cell is the request) and no `Output` entry (`Outcome` and `Evidence` are the output);
+RULE-12 says so once, beside the intent words: "the four things to hold side by side are the Intent beside the row, the request (the row's own words),
+the Plan beside the row, and the output (Outcome and Evidence beside the row)". `Plan` beside a row holds only what is about that row. **What I chose
+for the limits that name no item:** the spine renders a group as a heading with a table, and a legend item of kind `rule` (ID `RULE-nn`) is the only
+kind that fits a limit's text, so they are `rule` items in the group `Limits of the plan that bear on every row`, RULE-13 onward, in the legend
+after the work (one line each: `limit LIM-0001 of the <module> plan: <text>`), listed once for the whole guide and never per row. These items are
+made fresh each cycle: an earlier one not made again is dropped, not kept. In the examples, sections 1 to 5 are 103 and 114 lines (123 and 126
+before this correction; 91 before the intent grade), the legend 76 lines; only reported, nothing was cut.
+
+**Pinning (HUB `adopting.md`, section 10).** The spine code is byte-equal to HUB's (import lines apart). `registry.toml` is a consistent part of HUB's
+(every entry this copy holds equals HUB's; HUB may hold more; an entry HUB lacks or that differs fails); EVAL's copy was taken again from HUB's.
+`docs/contract-17.md` is equal to HUB's while both report the same `part17_revision` and `part17_patch` (otherwise that test is skipped with the reason).
+HUB's `contract.md` is no longer copied (the file and its test are removed): EVAL's own contract text lives in `docs/phase-spec.md` (the phase it
+makes) and `docs/ledger.md` (its ledger form). The equality tests are skipped, with the reason printed, where HUB is not beside the repository;
+`EVAL_HUB` names a HUB that is not a sibling folder.
 
 ## Where the spec was followed exactly
 
