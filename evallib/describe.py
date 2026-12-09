@@ -97,6 +97,7 @@ def build():
             "id_shape": kinds,
             "same_thing": dict(SAME),
             "lessons": "none",
+            "decisions": "delegable",
             "catalogues": [],
             "siblings": [],
             "reference_content": ["the scoring words and rules, the intent words among them (evallib/data/scoring.toml, versioned)"],

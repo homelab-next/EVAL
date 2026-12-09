@@ -15,7 +15,10 @@ RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap"
          "a-view-is-not-a-case-document", "checkers-agree", "no-path-machine-or-account", "beside-does-not-edit-an-item",
          "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly",
          "a-lesson-for-this-module-is-proposed-and-a-persons-accept-applies-it", "a-models-decision-about-a-lesson-counts-for-nothing",
-         "a-catalogue-is-an-input", "phase-help-works", "an-item-for-attention-is-not-a-decision")
+         "a-catalogue-is-an-input", "phase-help-works", "an-item-for-attention-is-not-a-decision",
+         "a-delegates-decision-counts-under-an-entry-at-the-level-in-force", "a-delegates-decision-below-the-level-counts-for-nothing",
+         "a-restraint-overrides-an-action", "a-list-no-person-issued-counts-for-nothing", "a-persons-decision-counts-whatever-the-list-says",
+         "rows-about-the-same-item-are-named-beside-each-other")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")

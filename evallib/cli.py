@@ -258,7 +258,7 @@ def _run(args, as_json):
         problems = records.problems(record)
         if problems:
             return _fail(full, "rejected", "the record fails its checks", as_json, problems=problems)
-        counts, why = records.counts(record)
+        counts, why, _ = records.counts(record)
         said = {"schema": record["schema"], "sha256": records.sha256_of(record), "counts": counts, "problems": []}
         if why:
             said["counts_not_because"] = why
