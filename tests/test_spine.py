@@ -7,7 +7,7 @@ import tomllib
 import unittest
 
 from evallib.spine import phasedoc
-from .support import HUB, HUB_THERE, REPO, inproc
+from .support import HUB, HUB_THERE, REGISTRY, REPO, inproc, tmp
 
 SPINE = REPO / "evallib" / "spine"
 FILES = ("phasedoc.py", "records.py", "inputs.py", "canon.py", "text.py", "danger.py", "registry.py")
@@ -25,20 +25,21 @@ def HUB_DESCRIBED_PART17():
 
 
 def consistent(ours, theirs, where):
-    """What in `ours` is not in `theirs` or differs; a table list is matched by its `token` (or `id`), and HUB may hold more."""
+    """What in `ours` is not in `theirs` or differs. A list is CONTAINED in HUB's: a table list is matched by its `token`, a list of
+    plain values by each value; HUB may hold more. Nested tables follow the same rule; every other value must be equal."""
     if isinstance(ours, dict) and isinstance(theirs, dict):
         out = []
         for key, value in ours.items():
             out += [f"{where}.{key} is not in HUB's"] if key not in theirs else consistent(value, theirs[key], f"{where}.{key}")
         return out
-    if isinstance(ours, list) and isinstance(theirs, list) and all(isinstance(v, dict) for v in ours + theirs):
-        if all("token" in v for v in ours + theirs):
+    if isinstance(ours, list) and isinstance(theirs, list):
+        if all(isinstance(v, dict) and "token" in v for v in ours + theirs):
             held = {v["token"]: v for v in theirs}
             out = []
             for v in ours:
                 out += [f"{where}[{v['token']}] is not in HUB's"] if v["token"] not in held else consistent(v, held[v["token"]], f"{where}[{v['token']}]")
             return out
-        return [f"{where}[{n}] is not in HUB's" for n, v in enumerate(ours) if v not in theirs]
+        return [f"{where}[{v}] is not in HUB's" for v in ours if v not in theirs]
     return [] if ours == theirs else [f"{where} differs"]
 
 
@@ -71,6 +72,33 @@ class Spine(unittest.TestCase):
         self.assertEqual(consistent({"a": 1}, {"a": 2}, "r"), ["r.a differs"])
         self.assertEqual(consistent({"a": 1}, {}, "r"), ["r.a is not in HUB's"])
         self.assertEqual(consistent({"m": [{"token": "z"}]}, {"m": [{"token": "x"}]}, "r"), ["r.m[z] is not in HUB's"])
+        self.assertEqual(consistent({"s": ["a", "b"]}, {"s": ["a", "b", "c"]}, "r"), [])
+        self.assertEqual(consistent({"s": ["a"]}, {"s": []}, "r"), ["r.s[a] is not in HUB's"])
+
+    @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
+    def test_a_doctored_copy_of_the_registry_is_judged_by_the_rule(self):
+        """The check is real: a copy with a list item HUB lacks and one with a changed plain value each fail; a copy whose list is
+        shorter than HUB's passes."""
+        theirs = tomllib.loads((HUB / "hublib" / "data" / "registry.toml").read_text(encoding="utf-8"))
+        text = REGISTRY.read_text(encoding="utf-8")
+        cases = {
+            "item": ('schemas = ["eval-ledger/1"]', 'schemas = ["eval-ledger/1", "zzz-not-in-hub/1"]', "is not in HUB's"),
+            "differs": ('package = "evallib"', 'package = "evallib-other"', "differs"),
+            "shorter": ('schemas = ["improvement/1", ', 'schemas = [', None),
+        }
+        folder = tmp(self)
+        for name, (old, new, said) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(text.count(old), 1, old)
+                doctored = text.replace(old, new)
+                self.assertNotEqual(doctored, text)
+                path = folder / f"{name}.toml"
+                path.write_text(doctored, encoding="utf-8")
+                found = consistent(tomllib.loads(path.read_text(encoding="utf-8")), theirs, "registry")
+                if said is None:
+                    self.assertEqual(found, [])
+                else:
+                    self.assertTrue(found and all(said in line for line in found), found)
 
     def test_the_contract_text_of_hub_is_not_copied(self):
         self.assertFalse((REPO / "docs" / "contract.md").exists())
