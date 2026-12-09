@@ -44,6 +44,9 @@ No other top key is allowed.
 | `replaces` | text | no | the `key` of the row in this ledger that this row corrects (the same `row`); the replaced row stays where it was, only the newest of a chain is the score |
 | `unplanned` | boolean | no | `true` marks something done that the guide has no row for: a record, not a fault; only for a row the guide does not hold |
 
+| `intent` | text | no | the INTENT GRADE of a piece of work (a row of kind `row` only): one of `meets intent`, `partly meets intent`, `does not meet intent`, `cannot tell`. Blank in the blank ledger. It answers a different question from `score` (see below). A ledger made before the intent grade has no such key and is still valid: `eval check` says so in a note |
+| `intent_why` | text | no | one line of at most 400 characters; required when `intent` is `partly meets intent`, `does not meet intent` or `cannot tell` (what is missing, or whether the intent or the output is) |
+
 No other key is allowed in a `[[row]]`.
 
 ## `[[objective]]`
@@ -62,10 +65,17 @@ are as in `[[row]]` (`kind` is left out; `reason` is optional for an objective).
 | Kind of row | Table | Words (`unknown` is always allowed) | `reason` required for |
 |---|---|---|---|
 | `row` (an item) | `[[row]]` | `done`, `done-differently`, `partly`, `not-done`, `not-applicable`, `unknown` | `not-applicable`, `done-differently`, `partly` |
+| `row` (an item), its `intent` | `[[row]]` | `meets intent`, `partly meets intent`, `does not meet intent`, `cannot tell` | `partly meets intent`, `does not meet intent`, `cannot tell` (in `intent_why`) |
 | `measure-row` | `[[row]]` | `met`, `not-met`, `no-value`, `no-target`, `unknown` | none: none of its words needs one (a reason is still allowed) |
 | `objective` | `[[objective]]` | `met`, `partly-met`, `not-met`, `unknown` | none: it lists `read` instead |
 
-What each word means is in the guide's legend (`WORD-item-done` and the rest) and in `evallib/data/scoring.toml`, which is versioned:
+The intent grade and the score answer different questions. The score says what was done against what was worded (`done`, `partly`...). The
+intent grade says whether the output does what the intent behind the work asks. A piece of work can be `done` and still `does not meet intent`
+(the request was carried out to the letter and the intent was missed), and `done-differently` and `meets intent` (it was done another way and
+the intent was met). `eval check` reads neither against the other: any intent word goes with any score word.
+
+What each word means is in the guide's legend (`WORD-item-done` and the rest; the intent words are `WORD-item-intent-meets-intent` and the
+three others) and in `evallib/data/scoring.toml`, which is versioned:
 `eval describe --json` says `scoring_version`. LEARN reads a score by its word; the meanings are the guide's.
 
 ## The IDs
@@ -89,6 +99,15 @@ What each word means is in the guide's legend (`WORD-item-done` and the rest) an
    another guide is held against the one handed in and a note says so.
 7. With a plan document handed in (`eval check LEDGER GUIDE --plan DOCUMENT`, repeatable), `item_sha256` is read against that item's
    own hash in it. A difference is a note, `the item reads differently now from when it was scored`: never a form problem.
+
+8. The intent grade (form only). `intent`, where present, is one of the four words; `intent_why` is there for the three that need it and is one
+   line. A ledger that gives `intent` on any row gives it on every live row of kind `row` the guide holds (a correction carries its own);
+   `intent` on a `measure-row` or an objective is a problem, and an unplanned row may have one. A ledger with no `intent` key at all is an
+   older ledger: valid, with one note (`no row carries an intent grade: an older ledger, still a valid one`, exit 3 when it is the only note).
+   The check never says that a grade is right.
+
+The intent grade was added without a new schema number because it only adds two optional keys and one list of words: no key, word or rule of
+`eval-ledger/1` changed, and every ledger made before it still checks as it did (with the one note).
 
 ## What a guide does with a ledger
 

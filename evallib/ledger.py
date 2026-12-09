@@ -52,12 +52,22 @@ COMMON = {
     "unplanned": {"type": "boolean", "required": False, "means": "`true` marks something done that the guide has no row for: a "
                   "record, not a fault; only for a row the guide does not hold"},
 }
+INTENT_WORDS = scoring.words("intent")
+INTENT_NEEDS_WHY = tuple(w for w in INTENT_WORDS if w != "meets intent")
 ROW_ONLY = {"evidence": {"type": "list of text", "required": False,
-                         "means": "what the score relies on: 64-hex hashes and `name:place` locators, nothing else (no path)"}}
+                         "means": "what the score relies on: 64-hex hashes and `name:place` locators, nothing else (no path)"},
+            "intent": {"type": "text", "required": False,
+                       "means": "the intent grade of a piece of work (a row of kind `row`; blank in the blank ledger; an older ledger has "
+                                "no such key): one of `meets intent`, `partly meets intent`, `does not meet intent`, `cannot tell`. "
+                                "A different question from `score`: a row can be `done` and `does not meet intent`"},
+            "intent_why": {"type": "text", "required": False,
+                           "means": "one line of at most 400 characters; required when `intent` is `partly meets intent`, "
+                                    "`does not meet intent` or `cannot tell` (what is missing, or whether the intent or the output is)"}}
 OBJECTIVE_ONLY = {"read": {"type": "list of text", "required": True,
                            "means": "the guide's row IDs the scorer read before scoring the objective; not empty; each is a row of "
                                     "the guide or of this ledger"}}
-ROW_KEYS = {"row", "kind", "library", "item", "item_sha256", "row_sha256", "score", "reason", "evidence", "key", "replaces", "unplanned"}
+ROW_KEYS = {"row", "kind", "library", "item", "item_sha256", "row_sha256", "score", "reason", "evidence", "key", "replaces", "unplanned",
+            "intent", "intent_why"}
 OBJECTIVE_KEYS = {"row", "kind", "library", "item", "item_sha256", "row_sha256", "score", "reason", "read", "key", "replaces", "unplanned"}
 TOP_KEYS = set(TOP)
 NEEDS_REASON = ("not-applicable", "done-differently", "partly")
@@ -101,7 +111,8 @@ def shape():
         "tables": {"row": keys({**COMMON, **ROW_ONLY}), "objective": keys({**COMMON, **OBJECTIVE_ONLY})},
         "row_kinds": {
             "row": {"table": "row", "scored_by": "item words", "words": list(allowed("row")),
-                    "needs_reason": list(NEEDS_REASON), "takes": "evidence"},
+                    "needs_reason": list(NEEDS_REASON), "takes": "evidence", "intent_words": list(INTENT_WORDS),
+                    "intent_needs_why": list(INTENT_NEEDS_WHY)},
             "measure-row": {"table": "row", "scored_by": "measure words", "words": list(allowed("measure-row")),
                             "needs_reason": [w for w in allowed("measure-row") if w in NEEDS_REASON], "takes": "evidence"},
             "objective": {"table": "objective", "scored_by": "objective words", "words": list(allowed("objective")),
@@ -116,6 +127,8 @@ def shape():
             "An unplanned row says in one line what was done (`reason`) and is marked `unplanned = true`; it is not a fault.",
             "An objective lists the rows read before it was scored (`read`); it is not worked out from them.",
             "`eval check` reads the form only: it never says that a score is right.",
+            "A row of kind `row` also carries `intent` (one of the four intent words) and, for three of them, `intent_why`; a ledger "
+            "with no `intent` key is an older ledger and is still valid.",
         ],
     }
 
@@ -149,6 +162,7 @@ def blank(data, made_at=None):
            "# `reason` where the rules ask for one, name the `evidence` relied on, and say who scored and when.",
            f"# Allowed words. {words}.",
            "# `eval check LEDGER GUIDE` checks the form only; it never says a score is right.",
+           f"# Intent grade, for each piece of work (`intent`): {', '.join(INTENT_WORDS)}.",
            f"schema = {_s(SCHEMA)}",
            f"guide = {_s(data.get('sha256', ''))}   # the data hash of the guide this was made from",
            'by = "person:"   # who scored: person:, model: or persona:, then a name',
@@ -160,9 +174,12 @@ def blank(data, made_at=None):
             head.append(f"kind = {_s(r['kind'])}")
         head += [f"library = {_s(r['library'])}", f"item = {_s(r['item'])}", f"item_sha256 = {_s(r['item_sha256'])}",
                  f"row_sha256 = {_s(r['row_sha256'])}", 'score = ""',
-                 'reason = ""   # one line, if you wish' if objective else 'reason = ""   # one line; required for ' + ", ".join(NEEDS_REASON),
-                 "read = []   # the ROW ids you read before scoring this objective" if objective
-                 else "evidence = []   # hashes and name:place locators only"]
+                 'reason = ""   # one line, if you wish' if objective else 'reason = ""   # one line; required for ' + ", ".join(NEEDS_REASON)]
+        if r["kind"] == "row":
+            head += [f'intent = ""   # one of: {", ".join(INTENT_WORDS)}; a different question from the score',
+                     'intent_why = ""   # one line; required for ' + ", ".join(INTENT_NEEDS_WHY)]
+        head.append("read = []   # the ROW ids you read before scoring this objective" if objective
+                    else "evidence = []   # hashes and name:place locators only")
         out += ["", *head]
     out += ["", "# A row that no plan asked for is added like this, marked unplanned. It is a record, not a fault:",
             "# [[row]]", '# row = "UNPLANNED-1"', '# kind = "row"', "# unplanned = true", '# library = ""', '# item = ""',
@@ -232,7 +249,7 @@ def check(ledger, guide=None, earlier=None, plan=None):
             keys[key] = (table, entry)
         row_ids.add(entry["row"])
         kind = "objective" if table == "objective" else entry.get("kind", "row")
-        if kind not in SCORED:
+        if not isinstance(kind, str) or kind not in SCORED:
             problems.append(f"{label}: kind is row or measure-row")
             continue
         score = entry.get("score")
@@ -249,6 +266,19 @@ def check(ledger, guide=None, earlier=None, plan=None):
             problems.append(f"{label}: unplanned is true or false")
         if entry.get("unplanned") is True and not (isinstance(reason, str) and reason.strip()):
             problems.append(f"{label}: an unplanned row says in one line what was done")
+        if "intent" in entry or "intent_why" in entry:
+            if kind != "row":
+                problems.append(f"{label}: intent is for a piece of work (a row of kind row), not a {kind}")
+            else:
+                said, why = entry.get("intent"), entry.get("intent_why", "")
+                if not isinstance(said, str) or not said.strip():
+                    problems.append(f"{label}: intent is blank: write one of {', '.join(INTENT_WORDS)}")
+                elif said not in INTENT_WORDS:
+                    problems.append(f"{label}: {said!r} is not an intent word: {', '.join(INTENT_WORDS)}")
+                elif said in INTENT_NEEDS_WHY and not (isinstance(why, str) and why.strip()):
+                    problems.append(f"{label}: {said} needs a one-line intent_why")
+                if "intent_why" in entry and not (isinstance(why, str) and (not why or is_one_line(why))):
+                    problems.append(f"{label}: intent_why is one line of at most 400 characters")
         if table == "row":
             evidence = entry.get("evidence", [])
             if not isinstance(evidence, list) or not all(_evidence_ok(e) for e in evidence):
@@ -320,6 +350,16 @@ def check(ledger, guide=None, earlier=None, plan=None):
                         notes.append(f"row {ident}: written against another wording than the guide's")
             if table == "row" and entry.get("kind", "row") != row["kind"]:
                 problems.append(f"row {ident}: kind is {row['kind']} in the guide")
+    # the intent grade: a ledger that uses it gives it to every piece of work; one that does not is an older ledger (a note)
+    work = [(t, e) for t, e in rows if t == "row" and e.get("kind", "row") == "row" and e.get("unplanned") is not True
+            and isinstance(e.get("row"), str)]
+    if any("intent" in e for _, e in rows):
+        if guide is not None:
+            for ident, row in sorted(wanted.items()):
+                if row["kind"] == "row" and ident in live and not any("intent" in keys[k][1] for k in live[ident]):
+                    problems.append(f"row {ident}: this ledger gives an intent grade and this piece of work has none")
+    elif work or (guide is not None and any(r["kind"] == "row" for r in wanted.values())):
+        notes.append("no row carries an intent grade: an older ledger, still a valid one")
     # against the plan documents handed in: the scored item's own hash
     for table, entry in rows:
         names = (entry.get("library"), entry.get("item"))

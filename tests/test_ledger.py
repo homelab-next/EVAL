@@ -70,6 +70,7 @@ class Ledger(unittest.TestCase):
                          [r["row"] for r in rows if r["kind"] != "objective"] + [r["row"] for r in rows if r["kind"] == "objective"])
         for entry in said["row"]:
             self.assertEqual((entry["score"], entry["reason"], entry["evidence"]), ("", "", []))
+            self.assertEqual(("intent" in entry, entry.get("intent", ""), entry.get("intent_why", "")), (entry["kind"] == "row", "", ""))
         for entry in said["objective"]:
             self.assertEqual((entry["score"], entry["reason"], entry["read"]), ("", "", []))
         self.assertEqual(said["guide"], self.guide["sha256"])
@@ -157,7 +158,7 @@ class Ledger(unittest.TestCase):
         again = f'\n[[row]]\nrow = "{ROW1}"\nkind = "row"\nlibrary = "plans"\nitem = "PLN-0001"\n'
         sha = re.search(rf'row = "{ROW1}".*?item_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
         rsha = re.search(rf'row = "{ROW1}".*?row_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
-        base = again + f'item_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "corrected"\nevidence = []\n'
+        base = again + f'item_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "corrected"\nintent = "meets intent"\nevidence = []\n'
         problems, _ = self.check(self.text + base)
         self.says(problems, ROW1, "key", "used twice")
         problems, _ = self.check(self.text + base.replace('kind = "row"', 'kind = "row"\nkey = "ROW-1-b"'))
@@ -193,7 +194,7 @@ class Ledger(unittest.TestCase):
         sha = re.search(rf'row = "{ROW1}".*?item_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
         rsha = re.search(rf'row = "{ROW1}".*?row_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
         fixed = self.text + (f'\n[[row]]\nrow = "{ROW1}"\nkind = "row"\nkey = "fix-1"\nreplaces = "{ROW1}"\nlibrary = "plans"\n'
-                             f'item = "PLN-0001"\nitem_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "less than first said"\nevidence = []\n')
+                             f'item = "PLN-0001"\nitem_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "less than first said"\nintent = "meets intent"\nevidence = []\n')
         self.assertEqual(self.check(fixed, earlier=self.text), ([], []))
 
     # ---- exit codes

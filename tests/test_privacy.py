@@ -61,7 +61,7 @@ class Privacy(unittest.TestCase):
             if name.startswith("examples/"):
                 with self.subTest(name):
                     for principal in re.findall(r"\b(?:person|model|persona):([A-Za-z0-9][A-Za-z0-9._-]*)", text):
-                        self.assertRegex(principal, r"^(operations-role|scoring-lead|programme-role|planning-role|drafter)\b")
+                        self.assertRegex(principal, r"^(operations-role|scoring-lead|programme-role|planning-role|checker-role|drafter)\b")
 
     def test_the_history_holds_no_trailer_or_session_line(self):
         log = subprocess.run(["git", "log", "--format=%B"], cwd=REPO, capture_output=True, text=True).stdout

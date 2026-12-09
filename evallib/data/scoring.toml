@@ -1,6 +1,6 @@
 # EVAL's reference content: the scoring words and the rules the guide prints. Versioned: a change of a word's meaning or of a
 # rule is a new version, because a ledger is scored against the meanings of the guide it was made from.
-version = "1"
+version = "2"
 
 [[word]]
 for = "item"
@@ -72,6 +72,26 @@ for = "objective"
 word = "unknown"
 means = "the rows do not let a person say; never left blank"
 
+[[word]]
+for = "intent"
+word = "meets intent"
+means = "the output does what the intent asks, whether or not it was done as requested"
+
+[[word]]
+for = "intent"
+word = "partly meets intent"
+means = "the output does some of what the intent asks, or does it for part of what was asked"
+
+[[word]]
+for = "intent"
+word = "does not meet intent"
+means = "the output does not do what the intent asks, even if the request was carried out to the letter"
+
+[[word]]
+for = "intent"
+word = "cannot tell"
+means = "the intent or the output is missing: the reason says which"
+
 [[rule]]
 id = "RULE-01"
 text = "A row with no evidence is scored unknown: not left blank, not assumed done."
@@ -99,3 +119,19 @@ text = "Something done that no plan asked for is an unplanned row: a record, not
 [[rule]]
 id = "RULE-07"
 text = "No score is an average or a percentage; the form has no place for one."
+
+[[rule]]
+id = "RULE-08"
+text = "The intent grade answers a different question from the item words: a row can be done and still does not meet intent, and done-differently and still meets intent."
+
+[[rule]]
+id = "RULE-09"
+text = "The intent grade is given for every piece of work, also where no measure or target exists; where a measure has a target the measure words are used as before."
+
+[[rule]]
+id = "RULE-10"
+text = "partly meets intent, does not meet intent and cannot tell need one line in intent_why: what is missing, or which of the intent and the output is."
+
+[[rule]]
+id = "RULE-11"
+text = "A score a method gave its own work is laid beside the row as Scored by the method: it is read, never redone, and it is no intent grade."

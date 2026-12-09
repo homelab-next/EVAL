@@ -15,7 +15,7 @@ from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 EXAMPLES = REPO / "examples"
-HUB = REPO.parent / "HUB"
+HUB = Path(os.environ["EVAL_HUB"]) if os.environ.get("EVAL_HUB") else REPO.parent / "HUB"   # EVAL_HUB: where the sibling HUB is, when it is not beside the repository
 HUB_THERE = (HUB / "hublib" / "lint.py").is_file() and (HUB / "hublib" / "conformance.py").is_file()
 REGISTRY = REPO / "evallib" / "spine" / "data" / "registry.toml"
 T1, T2 = "2026-12-10T09:00:00Z", "2026-12-17T09:00:00Z"
@@ -156,5 +156,7 @@ def fill_ledger(text, scores, reasons=None):
         if row in scores:
             block = re.sub(r'(?m)^score = ""', f'score = "{scores[row]}"', block, count=1)
             block = re.sub(r'(?m)^reason = ""', f'reason = "{(reasons or {}).get(row, "stated")}"', block, count=1)
+            block = re.sub(r'(?m)^intent = ""', 'intent = "cannot tell"', block, count=1)       # the intent grade a scorer must also give
+            block = re.sub(r'(?m)^intent_why = ""', 'intent_why = "stated"', block, count=1)
         out.append(block)
     return (head + "".join(out)).replace('by = "person:"', 'by = "person:scoring-lead"').replace('made_at = ""', 'made_at = "2026-12-11T10:00:00Z"')

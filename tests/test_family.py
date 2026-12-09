@@ -52,24 +52,24 @@ class Surface(Base):
 
     def test_list_get_gaps_and_catalogue(self):
         code, said = self.answer("list")
-        self.assertEqual(said["data"]["total"], 21)
+        self.assertEqual(said["data"]["total"], 29)
         code, said = self.answer("list", "--kind", "rule")
-        self.assertEqual([i["id"] for i in said["data"]["items"]], [f"RULE-0{n}" for n in range(1, 8)])
+        self.assertEqual([i["id"] for i in said["data"]["items"]], [f"RULE-{n:02d}" for n in range(1, 12)])
         code, said = self.answer("list", "--query", "percentage")
         self.assertEqual([i["id"] for i in said["data"]["items"]], ["RULE-07"])
         self.assertEqual(self.answer("gaps")[1]["data"], {"items": [], "total": 0, "more": 0})
         found = json.loads(inproc(["catalogue", "--json"])[1])
         self.assertEqual((found["schema"], found["library"]), ("library-catalogue/1", "eval"))
-        self.assertEqual(len(found["items"]), 21)
+        self.assertEqual(len(found["items"]), 29)
         for item in found["items"]:
             self.assertEqual(set(item), {"id", "kind", "title", "sections", "status", "sha256"})
         self.assertEqual(found["content_sha256"], reference.catalogue()["content_sha256"])
-        self.assertEqual(len({i["id"] for i in found["items"]}), 21)
+        self.assertEqual(len({i["id"] for i in found["items"]}), 29)
 
     def test_the_words_are_versioned_reference_content(self):
-        self.assertEqual(scoring.VERSION, "1")
+        self.assertEqual(scoring.VERSION, "2")
         said = describe.build()["vocab"]
-        self.assertEqual(said["scoring_version"], "1")
+        self.assertEqual(said["scoring_version"], "2")
         self.assertEqual([w["word"] for w in said["item_words"]], ["done", "done-differently", "partly", "not-done", "not-applicable", "unknown"])
 
     # ---- the forms
