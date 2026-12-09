@@ -59,7 +59,7 @@ class Cycles(Base):
         self.assertEqual(beside(data, ALL[0], "Last time")[0]["text"], "done: stated")
         work = phasedoc.text_above(text).split("### How to read this")[0]
         self.assertIn(f"{ALL[4]}: Outcome: not-done", work)
-        self.assertRegex(work, rf"(?m)^{ALL[4]}: .*Last time: not-done: stated$")     # one line under the table, never a column
+        self.assertRegex(work, rf"(?m)^{ALL[4]}: .*Last time: not-done: stated(;|$)")     # one line under the table, never a column
 
     def test_the_score_is_beside_the_row_so_it_never_moves_the_rows_hash(self):
         # `beside` is outside the item's hash: a row that shows last time's score is byte-identical as an item
@@ -148,7 +148,8 @@ class Cycles(Base):
         self.assertEqual(data["changes"], [])
         row = next(i for i in data["items"] if i["id"] == ALL[8])
         self.assertEqual(row["sha256"], next(i for i in self.first["items"] if i["id"] == ALL[8])["sha256"])   # byte-identical as an item
-        self.assertEqual([(r["label"], r["text"]) for r in row["beside"]], [("Outcome", "done: Reported."), ("Evidence", "report:week-3")])
+        self.assertEqual([(r["label"], r["text"]) for r in row["beside"] if r["label"] in ("Outcome", "Evidence")],
+                         [("Outcome", "done: Reported."), ("Evidence", "report:week-3")])
         self.assertEqual(sum(1 for g in data["gaps"] if g["id"] == "GAP-none"), 1)
         self.assertEqual(next(g for g in data["gaps"] if g["id"] == "GAP-none")["items"], ["ROW-plans-PLN-0010"])
         self.assertNotIn("Handed in", {r["label"] for r in row["beside"]})                  # the line that said nothing was has gone

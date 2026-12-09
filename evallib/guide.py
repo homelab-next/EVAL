@@ -23,7 +23,7 @@ from . import scoring
 from .spine import inputs, phasedoc, records
 from .spine import registry as registry_module
 from .spine.canon import sha256_bytes
-from .spine.text import TOKEN as PLAIN_TOKEN
+from .spine.text import TOKEN as PLAIN_TOKEN, shown as shown_text
 
 TOKEN = "eval"
 from . import __version__ as VERSION
@@ -40,7 +40,15 @@ LANE_PLAN = "Already done by record"
 PLAN_RECORD = "Plan's record"
 LANE_NOVALUE = "No value recorded"
 LANES = (None, LANE_PLAN, LANE_NONE, LANE_NOVALUE)         # the order rows are listed in a group: something handed in, done by record, nothing
-RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2}      # the order of the rows beside an item (an Evidence row follows its Outcome)
+L_INTENT, L_REQUEST, L_PLAN, L_OUTPUT = "Intent", "Request", "Plan", "Output"          # the four things of the intent grade, beside a piece of work
+L_METHOD, L_TEXT = "Scored by the method", "Handed in (not on a form)"
+HANDED_IN = ("Outcome", "Evidence", "Issue", L_TEXT)          # what was handed in about a piece of work (the other labels are the plan's, or a score)
+RANK = {"Handed in": 0, PLAN_RECORD: 0, "Outcome": 0, "Evidence": 0, "Issue": 1, "Last time": 2, L_INTENT: 3, L_REQUEST: 4, L_PLAN: 5,
+        L_OUTPUT: 6, L_METHOD: 7, L_TEXT: 8}      # the order of the rows beside an item (an Evidence row follows its Outcome)
+INTENT_KINDS = ("goal", "effect", "objective", "criteria")      # the kinds of item that say what work is for (none of them is work)
+INTENT_DEPTH = 8                    # how far up through rests_on, under and group the intent is followed
+NO_INTENT = "no intent was handed in for these rows"
+
 NO_KIND = "measure {} does not say whether it measures performance or effectiveness"
 
 
@@ -114,6 +122,13 @@ def valid_measure(measure):
     keys = {"id", "kind", "indicator", "target", "target_in_words"}
     return None if problems or set(measure) != keys or not isinstance(measure.get("target_in_words", ""), (str, type(None))) \
         else {k: measure[k] for k in sorted(keys)}
+
+
+def fit(text):
+    """One line that fits a text of a row (400 characters): a longer one keeps its beginning and says how many characters are left out; the
+    whole of it stays in the input the row names."""
+    line = " ".join(str(text).split())
+    return line if len(line) <= 400 else f"{line[:370]} [{len(line) - 370} more characters]"
 
 
 def _evidence_text(evidence):
@@ -358,6 +373,96 @@ class Build:
                     self.rows[rid] = {"kind": "objective", "lib": lib, "iid": o["id"], "text": o["text"], "rest": rest, "cause": cause,
                                   "item_sha": inp.sha256}
 
+    # ---- the intent grade: for a piece of work, the four things side by side (each a `beside` row, naming the input it came from)
+    def lay_intent(self):
+        """Beside each piece of work: its Request (the plan's own words), the Intent it serves where the documents handed in give it (the
+        goal, and the effect or objective behind it, followed through `rests_on`, `under` and `group`), the Plan (the plan item's own
+        fields, and the limits of its document) and, from the outcomes (see `read_outcomes`), the Output. Where nothing gives the intent
+        there is no row: a gap says so (17.12.36). Nothing is judged; EVAL does not grade."""
+        held = {i.sha256: (i, i.value) for i in self.loaded._all() if i.kind == "document" and i.sha256}
+        tasks = {}
+        for inp, rec in self.loaded.records(S2T_TASKING):
+            task = rec.get("task")
+            if isinstance(task, dict) and isinstance(task.get("id"), str) and isinstance(rec.get("id"), str):
+                tasks.setdefault(task["id"], []).append((inp, rec))
+        for rid, info in sorted(self.rows.items()):
+            if info["kind"] != "row":
+                continue
+            lib, iid = info["lib"], info["iid"]
+            item, inp, data = self.plan[(lib, iid)]
+            self.lay(rid, L_REQUEST, fit(info["text"]), inp, iid)
+            for number, (inp_, rest, it) in enumerate(self.intents(item, data, inp, held)):
+                module = self.module_of(rest.get("library")) or str(rest.get("library"))
+                self.lay(rid, L_INTENT, fit(f"{it['kind']} {it['id']} ({module}): {it['text']}"), inp_, it["id"], number)
+            for inp_, rec in sorted(tasks.get(iid, []), key=lambda p: p[0].sha256):
+                for number, row in enumerate(rec.get("trace") if isinstance(rec.get("trace"), list) else []):
+                    level = row.get("level") if isinstance(row, dict) else None
+                    if level in INTENT_KINDS and isinstance(row.get("id"), str) and isinstance(row.get("statement"), str):
+                        self.lay(rid, L_INTENT, fit(f"{level} {row['id']} (s2t, tasking {rec['id']}): {row['statement']}"), inp_, rec["id"], 100 + number)
+            parts = [f"{s['label'].lower()} {s['text']}" for s in item.get("shown") or [] if isinstance(s, dict) and s.get("label") and s.get("text")]
+            if item.get("concerns"):
+                parts.append("concerns " + ", ".join(item["concerns"]))
+            if parts:
+                self.lay(rid, L_PLAN, fit(", ".join(parts)), inp, iid, 0)
+            for number, limit in enumerate(i for i in data.get("items", []) if isinstance(i, dict) and i.get("kind") == "limit"
+                                           and i.get("state") == "current" and isinstance(i.get("id"), str)):
+                self.lay(rid, L_PLAN, fit(f"limit {limit['id']}: {limit.get('text')}"), inp, limit["id"], 1 + number)
+
+    def intents(self, item, data, inp, held):
+        """[(the input, its data, the item)] of the items that say what a piece of work is for, nearest first: a current item of a kind in
+        INTENT_KINDS that the registry says is not work, reached from the plan item through `rests_on` (into a handed-in document), `under`
+        and `group` (an ID of the same document)."""
+        found, seen = [], {(inp.sha256, item["id"])}
+        queue = [(item, data, inp)]
+        for _ in range(INTENT_DEPTH):
+            following = []
+            for cur, cdata, cinp in queue:
+                for rest in cur.get("rests_on") or []:
+                    hit = held.get(rest.get("input")) if isinstance(rest, dict) else None
+                    target = next((i for i in hit[1].get("items", []) if i.get("id") == rest.get("id")), None) if hit else None
+                    if target is not None:
+                        following.append((target, hit[1], hit[0]))
+                for name in [*(cur.get("under") or []), cur.get("group")]:
+                    target = next((i for i in cdata.get("items", []) if isinstance(name, str) and i.get("id") == name), None)
+                    if target is not None:
+                        following.append((target, cdata, cinp))
+            queue = []
+            for target, tdata, tinp in sorted(following, key=lambda t: (t[2].sha256, t[0].get("id", ""))):
+                if (tinp.sha256, target.get("id")) in seen:
+                    continue
+                seen.add((tinp.sha256, target.get("id")))
+                queue.append((target, tdata, tinp))
+                if target.get("kind") in INTENT_KINDS and target.get("state") == "current" \
+                        and self.registry.acts(tdata.get("library"), target["kind"]) is False:
+                    found.append((tinp, tdata, target))
+        return found
+
+    def place_texts(self):
+        """A text handed in that is no record and no phase document is carried: it is the owner's text, hashed (it is a `built_from` row). A
+        line that names an ID this guide holds (a row's ID, or the ID of the planned item, measure or objective it is for) is laid beside that
+        row as `Handed in (not on a form)`; the rest is counted once in a note under `unused` (never a fault)."""
+        names = {}
+        for rid, info in self.rows.items():
+            for token in {rid, info["iid"]}:
+                names.setdefault(token, set()).add(rid)
+        pattern = re.compile(r"(?<![A-Za-z0-9._:@-])(" + "|".join(re.escape(t) for t in sorted(names, key=len, reverse=True))
+                             + r")(?![A-Za-z0-9._:@-])") if names else None
+        for inp in self.loaded.texts():
+            lines = inp.lines()
+            placed = 0
+            for number, line in lines:
+                rows = sorted({r for t in set(pattern.findall(line)) for r in names[t]}) if pattern else []
+                if not rows:
+                    continue
+                placed += 1
+                said = fit(shown_text(line, 10 ** 9)[0])
+                for rid in rows:
+                    self.lay(rid, L_TEXT, said, inp, inputs.line_id(line), number)
+            left = len(lines) - placed
+            if left or not lines:
+                self.unused.append({"name": inp.name, "fault": False, "why": f"handed in and not placed: {left} of its {len(lines)} lines name "
+                                    "no item this guide holds" + (f"; {placed} are laid beside their rows" if placed else "")})
+
     # ---- what was handed in: it goes BESIDE its row (`beside`, not in the row's hash)
     def lay(self, rid, label, text, inp, ident=None, order=0):
         row = {"label": label, "text": text, "input": inp.sha256}
@@ -413,9 +518,17 @@ class Build:
             said = rec["result"] + ("" if same else f" (written against: {was})" if was else ", reworded since")
             if rec.get("what"):
                 said += f": {rec['what']}"
+            output = fit(f"{rec['result']}" + (f": {rec['what']}" if rec.get("what") else "") + "; evidence: "
+                         + (", ".join(str(e) for e in rec.get("evidence", [])) or "none")
+                         + ("" if same else f" (written against: {was})" if was else " (reworded since)"))
             for rid in rows:
                 self.lay(rid, "Outcome", said, inp, rec.get("id"), 0)
                 self.lay(rid, "Evidence", _evidence_text(rec.get("evidence", [])), inp, rec.get("id"), 1)
+                self.lay(rid, L_OUTPUT, output, inp, rec.get("id"), 0)
+                for number, value in enumerate(rec.get("values", [])):       # a score the method gave its own work: laid beside, never redone
+                    self.lay(rid, L_METHOD, fit(f"by {rec['by']}: measure {value.get('measure')} is {value.get('value')}"
+                                                + (f" {value['unit']}" if value.get("unit") else "")
+                                                + (f" ({value['how']})" if value.get("how") else "")), inp, rec.get("id"), number)
             for number, value in enumerate(rec.get("values", [])):
                 self.lay_value(value.get("measure"), value.get("value"), value.get("unit"), inp, number, rec.get("id"))
 
@@ -513,7 +626,7 @@ class Build:
                 else:
                     self.read.append({**mark, "effect": "nothing-to-change"})
         for inp in self.loaded.items:
-            if inp.kind in ("text", "catalogue", "answer"):
+            if inp.kind in ("catalogue", "answer"):
                 self.unused.append({"name": inp.name, "why": f"EVAL makes rows from phase documents only; a {inp.kind} is not used",
                                     "fault": False})
 
@@ -549,7 +662,7 @@ class Build:
         recorded value under `No value recorded`. An objective has none."""
         if info.get("plan_lane") == LANE_PLAN:
             return LANE_PLAN
-        if info["kind"] == "row" and not any(r["label"] in ("Outcome", "Evidence", "Issue") for r in beside):
+        if info["kind"] == "row" and not any(r["label"] in HANDED_IN for r in beside):
             return LANE_NONE
         if info["kind"] == "measure-row" and not any(r["label"] == "Outcome" for r in beside):
             return LANE_NOVALUE
@@ -610,11 +723,13 @@ class Build:
         items = self.items
         live = lambda i: i["state"] == "current"
         scoreable = [i for i in items.values() if i["kind"] in ("row", "measure-row", "objective") and live(i)]
-        bare, bare_targets, no_value, no_kind = [], [], [], []
+        bare, bare_targets, no_value, no_kind, no_intent = [], [], [], [], []
         for item in sorted(items.values(), key=lambda i: i["id"]):
             if item["kind"] == "row" and live(item):
-                if not any(r.get("label") in ("Outcome", "Evidence", "Issue") for r in item.get("beside") or []):
+                if not any(r.get("label") in HANDED_IN for r in item.get("beside") or []):
                     bare.append(item["id"])
+                if not any(r.get("label") == L_INTENT for r in item.get("beside") or []):
+                    no_intent.append(item["id"])
             elif item["kind"] == "measure-row" and live(item):
                 m = item.get("measure") or {}
                 if not any(r.get("label") == "Outcome" for r in item.get("beside") or []):
@@ -630,7 +745,9 @@ class Build:
                 ("GAP-targets", bare_targets, "no target a value can be held against: a person reads the words beside the value where "
                  "the target is in words, and a document gives the others one", "a person reads the words; a document gives the others one"),
                 ("GAP-novalue", no_value, "no value was recorded for these measures", "hand in an outcome or a Strat2Task-style outcome that records a value"),
-                ("GAP-none", bare, "nothing was handed in for these rows", "hand in an outcome")):
+                ("GAP-none", bare, "nothing was handed in for these rows", "hand in an outcome"),
+                ("GAP-nointent", no_intent, NO_INTENT,
+                 "hand in the goal, effect or objective document its plan item rests on, or a Strat2Task-style document that names the task's objective")):
             if found:
                 self.gaps.append({"id": ident, "text": text, "closes": closes, "for": "person", "items": found})
         if self.rows_from:
@@ -649,10 +766,6 @@ class Build:
         elif not any(i["kind"] == "row" for i in items.values()):
             self.gaps.append({"id": "GAP-rows", "text": "No planned item that is work was handed in: there is no row to score.",
                               "closes": "hand in the phase document that was acted on", "for": "hub"})
-        lines = sum(len(t.lines()) for t in self.loaded.texts())
-        if lines:
-            self.gaps.append({"id": "GAP-lines", "text": f"{lines} lines of the owner's text were handed in: EVAL makes rows from documents only.",
-                              "closes": "plan them in a phase document first", "for": "person"})
         self.gaps = sorted({g["id"]: g for g in self.gaps}.values(), key=lambda g: g["id"])
 
     def assume(self):
@@ -688,7 +801,7 @@ class Build:
         objectives = [i for i in self.items.values() if i["kind"] == "objective" and i["state"] == "current"]
         if not rows and not measures and not objectives:
             return "Nothing to score yet: hand in the phase documents that were acted on, then the outcomes and issues; nobody has scored."
-        empty = [i for i in rows if not any(r.get("label") in ("Outcome", "Issue") for r in i.get("beside") or [])]
+        empty = [i for i in rows if not any(r.get("label") in ("Outcome", "Issue", L_TEXT) for r in i.get("beside") or [])]
         parts = f"{len(rows)} rows" + (f", {len(measures)} measures" if measures else "") \
             + (f", {len(objectives)} objective" + ("s" if len(objectives) != 1 else "") if objectives else "")
         if rows and len(empty) == len(rows):
@@ -709,12 +822,14 @@ def build_loaded(loaded, case=None, made_at=None, rows_from=()):
     b.documents()
     b.make_rows()
     b.make_measures()
+    b.lay_intent()
     b.read_outcomes()
     b.read_strat_outcomes()
     b.read_issues()
     b.read_ledger()
     b.read_lessons()
     b.other_records()
+    b.place_texts()
     b.finish()
     old = b.old
     data = {

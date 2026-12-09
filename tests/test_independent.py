@@ -53,6 +53,17 @@ class Independent(Base):
         c = self.case()
         self.judge([*c.inputs, TASKING], notes_ok=True)
 
+    def test_a_goal_an_off_form_text_and_a_score_the_method_gave_itself(self):
+        from .test_intent import goals_document, plan_resting_on
+        c = self.case()
+        goal_path, goal = goals_document(c)
+        plan, _ = plan_resting_on(c, goal)
+        text = write(c.dir, "owner.txt", "PLN-0001 was done by phone.\nOne more line that names nothing.\n")
+        scored = write(c.dir, "scored.txt", "Nothing here names a row.\n")
+        self.judge([plan, goal_path, text, scored], notes_ok=True)
+        c.outcome(2, "done", by="model:checker-role", values='\n[[values]]\nmeasure = "M-1"\nvalue = 3\nunit = "systems"\nhow = "counted"\n')
+        self.judge([c.plan, c.outcomes, text, scored], notes_ok=True)
+
     def test_the_shipped_examples(self):
         for cycle, name in (("cycle1", "EVAL_20261210T090000Z.md"), ("cycle2", "EVAL_20261217T090000Z.md")):
             with self.subTest(cycle):

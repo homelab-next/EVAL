@@ -57,8 +57,11 @@ class Rows(Base):
 
     def test_an_outcome_is_laid_beside_the_row_it_names_and_says_same(self):
         rows = beside_rows(self.data, "ROW-plans-PLN-0001")
-        self.assertEqual([(r["label"], r["text"]) for r in rows], [("Outcome", "done"), ("Evidence", "none named")])
-        for r in rows:                                    # the input's hash: the outcome's own row in built_from's folder
+        self.assertEqual([(r["label"], r["text"]) for r in rows if r["label"] in ("Outcome", "Evidence", "Issue")],
+                         [("Outcome", "done"), ("Evidence", "none named")])
+        self.assertEqual([(r["label"], r["text"]) for r in rows if r["label"] not in ("Outcome", "Evidence", "Issue")],
+                         [("Request", "Planned item number 1 is carried out."), ("Output", "done; evidence: none")])
+        for r in [r for r in rows if r["label"] in ("Outcome", "Evidence")]:                                    # the input's hash: the outcome's own row in built_from's folder
             self.assertRegex(r["input"], "^[0-9a-f]{64}$")
             self.assertRegex(r["id"], "^out-[0-9a-f]{8}$")      # the form fills its own id in (E9)
         reworded = beside(self.data, "ROW-plans-PLN-0001", "Outcome")
@@ -75,8 +78,9 @@ class Rows(Base):
         """The lane is not in the hash: when an outcome arrives the row is unchanged as an item."""
         for n in (9, 10):
             row = f"ROW-plans-PLN-{n:04d}"
-            self.assertEqual(beside_rows(self.data, row), [])           # 17.12.36: no beside row, no line for it
-            self.assertNotIn(f"{row}:", self.text.split("### How to read this")[0].split("## 3.")[1])
+            self.assertEqual([r["label"] for r in beside_rows(self.data, row)], ["Request"])     # 17.12.36: nothing was handed in about the work; only the plan's own words
+            line = next(x for x in self.text.split("### How to read this")[0].split("## 3.")[1].split("\n") if x.startswith(f"{row}: "))
+            self.assertNotIn("Outcome", line)                                       # the plan's own words only: nothing about what was done
             self.assertEqual(next(i for i in self.data["items"] if i["id"] == row)["lane"], "Nothing handed in")
         self.assertEqual(self.text.count("*Nothing handed in*"), 1)
         self.assertNotIn("*Nothing handed in*", "".join(self.text.split("\n**From plans**")[1].split("*Nothing handed in*")[0]))
@@ -130,9 +134,9 @@ class Rows(Base):
 
     def test_the_words_and_rules_are_a_legend_after_the_work(self):
         words = [i for i in self.data["items"] if i["kind"] == "word"]
-        self.assertEqual(len(words), 14)
+        self.assertEqual(len(words), 18)
         self.assertEqual({i["id"]: i["text"] for i in words}, {scoring.word_id(k, w): m for k in scoring.KINDS for w, m in scoring.WORDS[k]})
-        self.assertEqual([i["id"] for i in self.data["items"] if i["kind"] == "rule"], [f"RULE-0{n}" for n in range(1, 8)])
+        self.assertEqual([i["id"] for i in self.data["items"] if i["kind"] == "rule"], [f"RULE-{n:02d}" for n in range(1, 12)])
         self.assertTrue(all(i.get("legend") is True for i in self.data["items"] if i["kind"] in ("word", "rule")))
         self.assertFalse(any(i.get("legend") for i in self.data["items"] if i["kind"] not in ("word", "rule")))
         above, legend = self.text.split("### How to read this")
@@ -378,7 +382,7 @@ class Lanes(Base):
         row, other = (next(i for i in out["items"] if i["id"] == f"ROW-plans-PLN-000{n}") for n in (1, 2))
         self.assertEqual(row["lane"], "Already done by record")
         self.assertEqual(other["lane"], "Nothing handed in")
-        self.assertEqual([(r["label"], r["text"]) for r in row["beside"]], [("Plan's record", "done, by the weekly record")])
+        self.assertEqual([(r["label"], r["text"]) for r in row["beside"]], [("Plan's record", "done, by the weekly record"), ("Request", c.texts[0])])
         self.assertEqual(row["beside"][0]["input"], plan["sha256"])
         self.assertIn("ROW-plans-PLN-0001: Plan's record: done, by the weekly record", text)
         self.assertIn("*Already done by record*", text)
@@ -469,7 +473,8 @@ class Replay(Base):
         other = write(c.dir, "note.txt", "A line of the owner's own text.\n")
         code, data, _ = phase(self, [*c.inputs, other])
         self.assertEqual(code, 0)
-        self.assertTrue(any(g["id"] == "GAP-lines" for g in data["gaps"]))
+        self.assertFalse(any(g["id"] == "GAP-lines" for g in data["gaps"]))               # a text is carried, never a gap and never a fault
+        self.assertTrue(any(r["name"] == "note.txt" and not r["fault"] and r["why"].startswith("handed in and not placed") for r in data["unused"]))
 
     def test_a_reason_never_quotes_a_hostile_record(self):
         c = self.case()

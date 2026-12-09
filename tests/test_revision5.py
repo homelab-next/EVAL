@@ -118,7 +118,9 @@ class TheHashIsTheItems(Base):
 
     def test_check_reads_row_and_row_sha256_against_the_guide_and_item_sha256_against_the_plan(self):
         blank = inproc(["ledger", "new", self.guide_path])[1]
-        filled = re.sub(r'(?m)^score = ""', 'score = "unknown"', blank).replace('by = "person:"', 'by = "person:lead"') \
+        filled = re.sub(r'(?m)^score = ""', 'score = "unknown"', blank)
+        filled = re.sub(r'(?m)^intent = ""', 'intent = "cannot tell"', filled)
+        filled = re.sub(r'(?m)^intent_why = ""', 'intent_why = "no intent was handed in"', filled).replace('by = "person:"', 'by = "person:lead"') \
             .replace('made_at = ""', 'made_at = "2026-12-11T10:00:00Z"')
         ledger_path = write(tmp(self), "ledger.toml", filled)
         self.assertEqual(inproc(["check", ledger_path, self.guide_path, "--plan", self.plan]), (0, "complete\n", ""))
