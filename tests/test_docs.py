@@ -33,6 +33,10 @@ class Readme(unittest.TestCase):
                 ran += 1
         self.assertGreaterEqual(ran, 4)
 
+    def test_the_readme_says_what_the_bare_command_name_stands_for(self):
+        self.assertIn("no installed script", self.text)
+        self.assertIn("`eval` in the table and the prose below\nstands for that", self.text)
+
     def test_every_command_the_readme_tables_name_is_a_command(self):
         from evallib import cli
         for word in re.findall(r"`eval ([a-z]+)", self.text):

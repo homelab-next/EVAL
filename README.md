@@ -21,6 +21,9 @@ python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_
 
 ## The commands
 
+There is no installed script: from a checkout every command is run as `python3 -m evallib ...`, and `eval` in the table and the prose below
+stands for that (it is the name the family's registry gives the command).
+
 | Command | What it does |
 |---|---|
 | `eval phase [INPUT...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--rows-from TOKEN ...] [--json]` | the scoring guide, a `phase-document/1` (contract 17.2); `--out` needs `--made-at` and prints the file's NAME; a file is never written over; `--rows-from` (repeatable) says which modules' documents give rows; `--help` prints usage |
