@@ -506,6 +506,14 @@ one gap for each such item, and EVAL only names items of its own document). Four
    `GAP-nointent` holds only rows that HAVE an outcome and no intent text beside them (`no intent was handed in for these rows, which have an outcome`). No row is in both.
    The lane `Nothing handed in` and the first line of the guide still count a row as handed in when it has any outcome, issue or text.
 
+## The family's private folder (0.4.3)
+
+`--context DIR` was accepted and only checked to exist. It now follows the family's rule (as LOADOUT, GOALS and LEARN do): `--context`,
+else `FAMILY_PRIVATE_DIR`; only `<dir>/eval/` is read; a missing, unreadable or empty-of-`eval/` folder is a note and exit 3, never a
+crash or a fetch (it was exit 2 for a missing folder). EVAL has no table, gate or role to take from it, so the one thing read is
+`eval/inputs/`: files and folders the operator supplies, added to the inputs of `phase`. `describe` reports `private_inputs` and `overlay`.
+The only change to the examples is the version (and what it hashes).
+
 ## Where the spec was followed exactly
 
 The scoring words and rules of the outline, section 3 (the rules are seven, with one added: no score is an average or a percentage);

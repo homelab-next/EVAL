@@ -84,7 +84,12 @@ def build():
             "scoring_version": scoring.VERSION,
             "kinds": ["word", "rule"],
         },
-        "private_inputs": ["--context"],
+        "private_inputs": ["--context", "FAMILY_PRIVATE_DIR"],
+        # the private folder: only its eval/ folder is read, only files and folders the operator supplies as phase inputs
+        "overlay": {"folder": "eval", "files": ["eval/inputs/"],
+                    "adds": "inputs the operator supplies (an earlier ledger, a scorer's notes, outcomes and issues), read like any input; "
+                            "nothing else is read, nothing is written",
+                    "private": True},
         "exit": {"0": "done, or a ledger that is complete", "1": "a failed check, a form problem in a ledger, or the file exists",
                  "2": "a bad argument or a path that does not exist", "3": "a document made with an input that could not be used "
                  "(phase), or a ledger with only notes (check)"},

@@ -8,11 +8,12 @@ input that could not be used (phase), or a ledger with only notes (check).
 
 import argparse
 import json
+import os
 import sys
 import traceback
 from pathlib import Path
 
-from . import contract, describe, guide, ledger, reference
+from . import context, contract, describe, guide, ledger, reference
 from .spine import inputs, phasedoc, records, registry as registry_module
 from .spine.canon import canonical, dumps
 from .spine.text import TOKEN as PLAIN_TOKEN, is_time, safe_id
@@ -78,7 +79,7 @@ def phase_parser():
     ph.add_argument("--case")
     ph.add_argument("--made-at")
     ph.add_argument("--out")
-    ph.add_argument("--context")
+    ph.add_argument("--context", help="the private folder; only its eval/ folder is read (else FAMILY_PRIVATE_DIR)")
     ph.add_argument("--rows-from", action="append", default=[], metavar="TOKEN",
                     help="rows come only from documents of this module (repeatable); a measure is read from every document")
     ph.add_argument("--json", action="store_true", help="print only the data block, as one canonical line")
@@ -139,8 +140,6 @@ def _phase(args):
     gone = inputs.missing(args.inputs)
     if gone:
         return _stop(f"an input does not exist: {safe_id(Path(gone[0]).name)}")
-    if args.context is not None and not Path(args.context).is_dir():
-        return _stop("--context is a folder that does not exist")
     if args.out and not Path(args.out).is_dir():
         return _stop("--out is a folder that does not exist")
     tokens = []
@@ -148,9 +147,14 @@ def _phase(args):
         if not PLAIN_TOKEN.fullmatch(token):
             return _stop("--rows-from is the token of a module")
         tokens.append(token)
-    data = guide.build(args.inputs, args.case, args.made_at, tokens)
+    overlay = context.load(context.resolve(args.context, os.environ))
+    data = guide.build([*args.inputs, *overlay.inputs], args.case, args.made_at, tokens)
     text = phasedoc.render(data)
     code = phasedoc.exit_code(data)
+    for said in overlay.notes:
+        print(f"{TOKEN}: note: {said}", file=sys.stderr)
+    if overlay.notes and code == 0:
+        code = 3
     if args.out:
         try:
             name = phasedoc.write(args.out, TOKEN, args.made_at, text)

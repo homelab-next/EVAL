@@ -4,7 +4,7 @@
 # `eval check LEDGER GUIDE` checks the form only; it never says a score is right.
 # Intent grade, for each piece of work (`intent`): meets intent, partly meets intent, does not meet intent, cannot tell.
 schema = "eval-ledger/1"
-guide = "e53790a4ebba36c2f2eb778be3330f86012fede80ece8e4657f8f5ba1375ace4"   # the data hash of the guide this was made from
+guide = "327ea2010f2133a73439e482257cbec57904247095dedb81b2046bea87eb570a"   # the data hash of the guide this was made from
 by = "person:scoring-lead"   # who scored: person:, model: or persona:, then a name
 made_at = "2026-12-11T10:00:00Z"   # when it was scored, UTC, YYYY-MM-DDTHH:MM:SSZ
 

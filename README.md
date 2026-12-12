@@ -34,6 +34,15 @@ python3 -m evallib check examples/cycle1/ledger-blank.toml examples/cycle1/EVAL_
 
 Add `--json` to any command but `phase` for a `library-answer/1`; with `--json`, `phase` prints only the data block as one line.
 
+## The private folder
+
+`--context DIR` (else the folder `FAMILY_PRIVATE_DIR` names; the argument wins) names the family's one private folder; only its
+`eval/` subfolder is read, and only `eval/inputs/`: files and folders the operator puts there (an earlier ledger, a scorer's notes,
+outcomes, issues) are handed to `eval phase` as inputs after those on the command line, read as hostile data like any input. A link
+is never followed. A folder that is missing, has no `eval/` or cannot be read is a plain note on stderr and exit 3 (the guide is still
+made); nothing is fetched and nothing is written. With neither the option nor the variable, every output is what it was. `eval describe`
+lists `--context` and `FAMILY_PRIVATE_DIR` under `private_inputs` and the folder under `overlay`. See `evallib/context.py`.
+
 ## What the guide holds
 
 A guide is Markdown for a person first, the exact data last (contract 17.3, revision 6 patch 2: EVAL's spine, `evallib/spine/`, is HUB's, and
