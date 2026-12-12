@@ -291,11 +291,13 @@ def check(ledger, guide=None, earlier=None, plan=None):
             if field in entry and not isinstance(entry[field], str):
                 problems.append(f"{label}: {field} is a text")
     # a correction names the old row, in this ledger
-    replaced = set()
+    replaced, edges = set(), {}
     for key, (_, entry) in keys.items():
         if "replaces" in entry:
             target = entry["replaces"]
-            if target not in keys:
+            if not isinstance(target, str):
+                problems.append(f"row {entry.get('row')}: replaces is the key of the row it corrects, a plain token")
+            elif target not in keys:
                 problems.append(f"row {entry.get('row')}: replaces names {target!r}, which is no row's key here")
             elif keys[target][1].get("row") != entry.get("row"):
                 problems.append(f"row {entry.get('row')}: replaces names a row of another guide row")
@@ -303,6 +305,14 @@ def check(ledger, guide=None, earlier=None, plan=None):
                 problems.append(f"row {entry.get('row')}: a row cannot replace itself")
             else:
                 replaced.add(target)
+                edges[key] = target
+    for key in sorted(edges):                           # a cycle sets nothing aside: every row of it would be gone
+        seen_, here = [], key
+        while here in edges and here not in seen_:
+            seen_.append(here)
+            here = edges[here]
+        if here == key:
+            problems.append(f"row {keys[key][1].get('row')}: replaces runs in a cycle ({' -> '.join(seen_ + [key])})")
     live = {}
     for key, (_, entry) in keys.items():
         if key not in replaced and isinstance(entry.get("row"), str):
@@ -314,9 +324,12 @@ def check(ledger, guide=None, earlier=None, plan=None):
     for table, entry in rows:
         if table == "objective" and isinstance(entry.get("read"), list):
             for name in entry["read"]:
-                known = name in {i for t, e in rows if t == "row" for i in [e.get("row")]} or \
+                if not isinstance(name, str):
+                    problems.append(f"row {entry.get('row')}: read lists only row IDs, texts")
+                    continue
+                known = name in {e.get("row") for t, e in rows if t == "row" and isinstance(e.get("row"), str)} or \
                     (name in wanted and wanted[name]["kind"] != "objective")
-                if isinstance(name, str) and not known:
+                if not known:
                     problems.append(f"row {entry.get('row')}: it lists {name!r} as read, which is not a row")
     # against the guide
     if guide is None:

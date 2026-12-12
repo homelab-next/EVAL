@@ -168,6 +168,23 @@ class Ledger(unittest.TestCase):
         problems, _ = self.check(self.text + fixed.replace(f'replaces = "{ROW1}"', 'replaces = "nothing"'))
         self.says(problems, "replaces")
 
+    def test_a_replace_cycle_and_hostile_shapes_are_form_problems_not_crashes(self):
+        sha = re.search(rf'row = "{ROW1}".*?item_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
+        rsha = re.search(rf'row = "{ROW1}".*?row_sha256 = "([0-9a-f]{{64}})"', self.text, re.S).group(1)
+
+        def two(a, b):
+            return "".join(f'\n[[row]]\nrow = "{ROW1}"\nkind = "row"\nkey = "{k}"\nreplaces = "{r}"\nlibrary = "plans"\nitem = "PLN-0001"\n'
+                           f'item_sha256 = "{sha}"\nrow_sha256 = "{rsha}"\nscore = "partly"\nreason = "x"\nintent = "meets intent"\nevidence = []\n'
+                           for k, r in ((a, b), (b, a)))
+        problems, _ = self.check(self.text + two("c-1", "c-2"))
+        self.says(problems, "cycle")
+        problems, _ = self.check(self.text + f'\n[[row]]\nrow = "{ROW1}"\nkey = "z"\nreplaces = ["x"]\nscore = "done"\n')
+        self.says(problems, "replaces")
+        head, found = blocks(self.text)
+        block = next(b for b in found if 'row = "OBJ-s2t-O-01"' in b)
+        problems, _ = self.check(self.text.replace(block, re.sub(r"(?m)^read = \[.*\]", 'read = [["x"]]', block)))
+        self.assertTrue(problems)
+
     def test_the_header_is_checked(self):
         problems, _ = self.check(self.text.replace(f'by = "{ "person:scoring-lead" }"', 'by = "scoring-lead"'))
         self.says(problems, "by is a principal")
